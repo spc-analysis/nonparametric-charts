@@ -1,0 +1,10 @@
+category,name,value,unit
+input,ARL_BOOK,25,
+input,SDRL_BOOK,20,
+expected,λ,0.05,
+expected,L,2,
+expected,UCL,0.32,
+expected,LCL,-0.32,
+expected,ν,9,
+expected,размер Q,"(9, 9)",
+expected,поглощение из крайних состояний,"[0.5, 0.5]",

@@ -1,0 +1,8 @@
+category,name,value,unit
+input,ABSORB_BOOK,"[5, 5]",
+expected,λ,0.1,
+expected,L,3,
+expected,UCL,6.565,
+expected,LCL,-6.565,
+expected,ν,9,
+expected,середины,"[-5.836, -4.377, -2.918, -1.459, 0, 1.459, 2.918, 4.377, 5.836]",

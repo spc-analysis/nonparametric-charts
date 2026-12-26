@@ -1,0 +1,9 @@
+book,example,check,book_value,got,result
+chakraborti-2019,4.1,LCL,-1,-1,OK
+chakraborti-2019,4.1,CL,0,0,OK
+chakraborti-2019,4.1,UCL,1,1,OK
+chakraborti-2019,4.1,a,1,1,OK
+chakraborti-2019,4.1,FAR,1,1,OK
+chakraborti-2019,4.1,ARL_IC,1,1,OK
+chakraborti-2019,4.1,SN_i,"[-1, -1, -1, 1, 1, 1, -1, 1, -1, 1, -1, 1, 1, -1, 1, -1, 1, 1, -1, 1, 1, -1, 1, 1, 1, 1, 1, 1, 1, 1]","[-1, -1, -1, 1, 1, 1, -1, 1, -1, 1, -1, 1, 1, -1, 1, -1, 1, 1, -1, 1, 1, -1, 1, 1, 1, 1, 1, 1, 1, 1]",OK
+chakraborti-2019,4.1,число нарушений,30,30,OK

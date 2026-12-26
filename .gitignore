@@ -1,0 +1,76 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+*.log
+
+# Poetry
+poetry.lock
+
+# Сборка пакета (wheel/sdist)
+dist/
+*.egg-info/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Результаты
+results/
+plots/
+*.png
+*.jpg
+*.html
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# TeX / LaTeX (сборка отчётов в docs/)
+docs/reports/build/
+*.aux
+*.toc
+*.out
+
+# Промежуточные данные опытов (пересоздаются сценариями в experiments/)
+experiments/sn/data_cross*.csv
+experiments/sn/data_modes_*.csv
+experiments/sn/modes_npspc_limits.csv
+experiments/sn/modes_summary.csv
+experiments/sr/data_sr_*.csv
+experiments/sr/sr_*.csv
+# Кросс-валидация CUSUM (этап 3b.10)
+experiments/cusum/xval/
+
+# Граф реализаций: автогенерация, снапшоты сниппетов
+graph/auto.json
+graph/site/
+
+# Книжные эксперименты: артефакты прогона — часть вывода, они в git.
+# Служебные каталоги results/ выше остаются игнорируемыми.
+!experiments/*/*/results/
+!experiments/*/*/results/**
+!experiments/*/*/results/figures/
+!experiments/*/*/results/figures/**
+
+.venv/
+.ruff_cache/

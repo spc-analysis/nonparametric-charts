@@ -1,0 +1,73 @@
+[project]
+name = "nonparametric-charts"
+version = "0.1.0"
+description = "Nonparametric (distribution-free) Shewhart control charts for univariate process monitoring"
+readme = "README.md"
+authors = [
+    {name = "Nebolsin Vasili", email = "nebolsinvasili@gmail.com"}
+]
+requires-python = ">=3.14"
+dependencies = [
+    "spc-rl-design",
+    "pandas (>=3.0.5,<4.0.0)",
+    "numpy (>=2.5.1,<3.0.0)",
+    "scipy (>=1.18.0,<2.0.0)",
+    "matplotlib (>=3.11.1,<4.0.0)",
+    "jupyter (>=1.1.1,<2.0.0)",
+    "spc-core",
+    "spc-prep",
+]
+
+# Алиасы запуска: `npc test`, `npc examples`, `npc experiment` (см. cli.py).
+[project.scripts]
+npc = "nonparametric_charts.cli:main"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+# Пакет лежит в src-layout; сборка идёт через poetry-core, поэтому установка
+# работает и командой `poetry install`, и `pip install .` (PEP 517).
+packages = [{ include = "nonparametric_charts", from = "src" }]
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.1.1,<10.0.0)",
+    "black (>=26.5.1,<27.0.0)",
+    "flake8 (>=7.3.0,<8.0.0)",
+    "isort (>=8.0.1,<9.0.0)",
+    "mypy (>=2.3.0,<3.0.0)",
+    "pytest-sugar (>=1.1.1,<2.0.0)"
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+# Красивый вывод в терминале: pytest-sugar (прогресс-бар, галочки),
+# краткая сводка по пропущенным/упавшим и 10 самых медленных тестов.
+addopts = "-ra --durations=10"
+markers = [
+    # Производительность/долгие проверки: пропускаются командой
+    # `npc test --fast`, запускаются только `npc test --slow`.
+    "slow: долгие проверки, не нужные в локальном быстром цикле",
+]
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "examples", "experiments"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Псевдонимы исторических путей импорта: реэкспорт через ``*`` — их смысл.
+"src/nonparametric_charts/utils/plot_style.py" = ["F403", "F401"]
+"src/nonparametric_charts/utils/run_length.py" = ["F403", "F401"]
+"src/nonparametric_charts/utils/run_length_design.py" = ["F403", "F401"]
+"src/nonparametric_charts/utils/shewhart_design.py" = ["F403", "F401"]
+"src/nonparametric_charts/utils/spc_foundations.py" = ["F403", "F401"]
+"src/nonparametric_charts/utils/design_methods.py" = ["F403", "F401"]
+"src/nonparametric_charts/utils/data_loader.py" = ["F403", "F401"]
+"src/nonparametric_charts/utils/data_preprocessor.py" = ["F403", "F401"]
+"src/nonparametric_charts/utils/data_quality.py" = ["F403", "F401"]

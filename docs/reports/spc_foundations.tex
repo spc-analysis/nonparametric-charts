@@ -1,0 +1,511 @@
+% !TEX program = pdflatex
+% Основы SPC: верификация модуля spc_foundations (глава 2 книги).
+% Первоисточник: Chakraborti & Graham (2019), гл. 2 «Основы SPC», печ. стр. 23–62.
+% Сборка: pdflatex (T2A + babel russian).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{RGB}{46,134,171}   % ACCENT  #2E86AB
+\definecolor{alert}{RGB}{178,34,34}     % ALERT   #B22222
+\definecolor{third}{RGB}{60,110,71}     % PALETTE #3C6E47
+\definecolor{softgray}{RGB}{128,128,128} % CENTER #808080
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  commentstyle=\itshape\color{softgray},
+  keywordstyle=\bfseries,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{softgray!50},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=6pt,belowskip=6pt,
+}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\emergencystretch}{2.5em}
+
+\pgfplotsset{
+  myaxis/.style={
+    width=0.78\textwidth, height=0.42\textwidth,
+    grid=both, grid style={softgray!25},
+    axis line style={softgray}, tick align=outside,
+    label style={font=\small}, tick label style={font=\small},
+    legend style={font=\footnotesize, draw=softgray!50, fill=white},
+    every axis plot/.append style={line width=1pt},
+  },
+}
+
+% Координаты графиков: experiments/spc_foundations/01_gen_figdata.py
+%   make foundations  → spc_foundations_macros.tex → этот файл.
+\input{spc_foundations_macros}
+
+\title{Основы SPC: вероятности ошибок, границы и распределение длины серии\\
+\large Верификация модуля \texttt{spc\_foundations.py} по главе~2 книги
+Chakraborti \& Graham (2019)}
+\author{Репозиторий \texttt{nonparametric-charts}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Модуль \texttt{src/nonparametric\_charts/utils/spc\_foundations.py} собирает
+теоретический инструментарий главы~2 книги Chakraborti \& Graham (2019)
+«Основы SPC» (печ.\ стр.\ 23–62): $k$-сигма и вероятностные границы,
+вероятности ошибок I и II рода, геометрическое распределение длины серии
+с его показателями ($ARL$, $SDRL$, $MRL$, перцентили, $ANSS$, $ANOS$, $ATS$,
+$I$), вероятность хотя бы одной ложной тревоги ($FAP$), OC-кривые и приёмы
+работы с переменными объёмами выборки. Отчёт сверяет формулы и числа
+примеров 2.2–2.4 с книгой, документирует отклонения и показывает, как модуль
+используется картами главы~4.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Сокращения}
+
+\begin{description}[leftmargin=1.6cm,style=nextline,font=\bfseries]
+  \item[FAR] False Alarm Rate — вероятность ложной тревоги за одну подгруппу
+  ($\alpha$), стр.\ 39.
+  \item[FAP] False Alarm Probability — вероятность хотя бы одной ложной
+  тревоги за $m$ подгрупп, стр.\ 40.
+  \item[ARL] Average Run Length — средняя длина серии, стр.\ 41–45.
+  \item[SDRL] Standard Deviation of the Run Length, стр.\ 42, 46.
+  \item[MRL] Median Run Length, стр.\ 42, 47.
+  \item[ANSS] Average Number of Samples to Signal, стр.\ 48.
+  \item[ANOS] Average Number of Observations to Signal, стр.\ 48.
+  \item[ATS] Average Time to Signal, стр.\ 49–50.
+  \item[I] Среднее число проверенных единиц $\mathrm{ARL}\cdot n$, стр.\ 50.
+  \item[IC, OOC] In-control / out-of-control — процесс в управляемом /
+  неуправляемом состоянии.
+  \item[OC-кривая] Operating Characteristic curve — $\beta$ как функция
+  размера сдвига $\delta$, стр.\ 50–51.
+\end{description}
+
+\section{Что сделано}
+
+\begin{itemize}[nosep]
+  \item Создан модуль \texttt{utils/spc\_foundations.py}: 14 открытых
+  функций и два класса: \texttt{ControlLimits} и
+  \texttt{RunLengthDistribution}.
+  \item Экспорт добавлен в \texttt{utils/\_\_init\_\_.py}.
+  \item Карты \texttt{SignChart} и \texttt{SignedRankChart} получили методы
+  \texttt{run\_length()},\\ \texttt{false\_alarm\_probability()} и
+  \texttt{oc\_curve()}, построенные на этом модуле.
+  \item Проверены числа примеров 2.2, 2.3, 2.4 — скрипты в \texttt{examples/}.
+  \item \texttt{tests/test\_spc\_foundations.py}: 41 тест; в модуле 9
+  doctest-примеров.
+\end{itemize}
+
+\section{Контрольные границы}
+
+\subsection{$k$-сигма границы (ур.\ 2.1, стр.\ 29)}
+
+\begin{equation}
+  UCL = \mu_T + k\sigma_T, \qquad CL = \mu_T, \qquad LCL = \mu_T - k\sigma_T .
+\end{equation}
+
+Здесь $T$ — статистика для нанесения на карту, $\mu_T$ и $\sigma_T$ — её
+IC-среднее и IC-стандартное отклонение. Номинальная $FAR$ при таком
+построении не задаётся: она получается как хвосты распределения $T$ за
+границами.
+
+\begin{lstlisting}[language=Python]
+>>> limits = k_sigma_limits(5.0, 2.0, k=3.0)
+>>> limits.ucl, limits.lcl
+(11.0, -1.0)
+\end{lstlisting}
+
+\subsection{Вероятностные границы (§ 2.1.16, стр.\ 60–62)}
+
+При равных хвостах задаётся $FAR$, и каждая граница уходит на
+$FAR/2$:
+
+\begin{equation}
+  \alpha_L = \alpha_U = \frac{FAR}{2}, \qquad
+  P(Z \le -k) = P(Z \ge k) = \frac{FAR}{2}.
+\end{equation}
+
+Для нормального распределения это совпадает с $k$-сигма границами:
+$FAR = 0.0027$ даёт $k \approx 3$, $FAR = 0.01$ даёт $k = 2.58$
+(стр.\ 61). Для асимметричной статистики (например, $\chi^2_5$) такие
+границы \emph{не} совпадают с $k$-сигма: при равных хвостах по $0.05$
+получаются квантили $\chi^2_{0.05} = 1.145$ и $\chi^2_{0.95} = 11.07$, а
+расстояния от центра разные.
+
+\paragraph{Неравные хвосты (пример 2.3, стр.\ 61).}
+Задаются $\alpha_L = 0.0015$ и $\alpha_U = 0.0005$, так что
+$FAR = 0.002$. Из $P(Z \le -z_{\alpha_L}) = \alpha_L$ и
+$P(Z \ge z_{\alpha_U}) = \alpha_U$ получаем
+\begin{equation}
+  z_{0.0015} = 2.97, \qquad z_{0.0005} = 3.29, \qquad
+  UCL = \mu_T + 3.29\,\sigma_T, \quad LCL = \mu_T - 2.97\,\sigma_T .
+\end{equation}
+
+\paragraph{Односторонняя верхняя карта (пример 2.4, стр.\ 62).}
+$\alpha_L = 0$, $\alpha_U = 0.0025$, $FAR = 0.0025$,
+$z_{0.0025} = 2.81$, $UCL = \mu_T + 2.81\sigma_T$, $LCL$ отсутствует.
+
+\begin{table}[htbp]
+\centering
+\caption{Числа примеров 2.3–2.4: расчёт против книги}
+\begin{tabular}{lccc}
+\toprule
+Величина & Книга & Расчёт & Отклонение \\
+\midrule
+$z_{0.0015}$ (пример 2.3) & 2.97 & 2.9683 & $<0.01$ \\
+$z_{0.0005}$ (пример 2.3) & 3.29 & 3.2905 & $<0.01$ \\
+$z_{0.0025}$ (пример 2.4) & 2.81 & 2.8070 & $<0.01$ \\
+$FAR$ достигнутая (2.3) & 0.002 & 0.002000 & $<10^{-6}$ \\
+$FAR$ достигнутая (2.4) & 0.0025 & 0.002500 & $<10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Переменные объёмы выборки (пример 2.2, стр.\ 52–59)}
+
+Три подхода к переменным объёмам $n_i$:
+
+\begin{enumerate}[nosep]
+  \item среднее $n$: $\bar n = \frac{1}{m}\sum n_i$, границы
+  $\mu_0 \pm k\sigma_0/\sqrt{\bar n}$ (постоянные), стр.\ 52–53;
+  \item точные границы $\mu_0 \pm k\sigma_0/\sqrt{n_i}$ (переменные),
+  стр.\ 54;
+  \item стандартизованные статистики $Z_i = (\bar X_i - \mu_0)/(\sigma_0/\sqrt{n_i})$
+  и постоянные границы $\pm k$, стр.\ 55.
+\end{enumerate}
+
+В примере $\mu_0 = 5$, $\sigma_0 = 2$, $k = 3$ и объёмы 3–5. Таблица
+\ref{tab:22} сопоставляет книжные значения с расчётом.
+
+\begin{table}[htbp]
+\centering
+\caption{Пример 2.2: границы по объёмам (табл.\ 2.3, стр.\ 54)}
+\label{tab:22}
+\begin{tabular}{cccc}
+\toprule
+$n_i$ & $\sigma_0/\sqrt{n_i}$ & $LCL_i$ & $UCL_i$ \\
+\midrule
+3 & 1.1547 & 1.536 & 8.464 \\
+4 & 1.0000 & 2.000 & 8.000 \\
+5 & 0.8944 & 2.317 & 7.683 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Все три подхода дают одинаковое число сигналов: ни одна из 15 подгрупп не
+выходит за границы, как и записано в книге (стр.\ 59); рисунки
+\ref{fig:ex22} и \ref{fig:ex22z} показывают это наглядно. Ближе всех к границе
+подгруппа 13 ($\bar X_{13} = 7.543$ при $UCL = 8.000$, $Z_{13} = 2.543$).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis, width=0.7\textwidth,
+  xlabel={номер подгруппы}, ylabel={$\bar X_i$},
+  ymin=1, ymax=9.6, xmin=0.5, xmax=15.5,
+  legend pos=north west, legend columns=2, legend style={font=\scriptsize}]
+  \addplot[alert, line width=0.8pt] coordinates {\exUcl};
+  \addlegendentry{точные $UCL_i$}
+  \addplot[alert, line width=0.8pt] coordinates {\exLcl};
+  \addlegendentry{точные $LCL_i$}
+  \addplot[softgray, dashed, domain=0.5:15.5, samples=2] {8.0};
+  \addlegendentry{$n=4$: $UCL$}
+  \addplot[softgray, dashed, domain=0.5:15.5, samples=2] {2.0};
+  \addlegendentry{$n=4$: $LCL$}
+  \draw[softgray, dashed] (axis cs:4,1) -- (axis cs:4,9.2);
+  \addplot[black, mark=*, mark size=1.6pt] coordinates {\exMeans};
+  \addlegendentry{$\bar X_i$}
+\end{axis}
+\end{tikzpicture}
+\caption{Пример 2.2: карта $\bar X$ при переменных объёмах выборки.
+Точные границы «ступенькой» повторяют табл.\ 2.3 (стр.\ 54); пунктир —
+границы по среднему объёму $n=4$. Все точки между границами.}
+\label{fig:ex22}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis, width=0.7\textwidth,
+  xlabel={номер подгруппы}, ylabel={$Z_i$},
+  ymin=-3.4, ymax=3.4, xmin=0.5, xmax=15.5]
+  \addplot[alert, line width=0.8pt, domain=0.5:15.5, samples=2] {3.0};
+  \addplot[alert, line width=0.8pt, domain=0.5:15.5, samples=2] {-3.0};
+  \addlegendentry{$Z$: $\pm 3$}
+  \addplot[black, mark=*, mark size=1.6pt] coordinates {\exZ};
+  \addlegendentry{$Z_i=(\bar X_i-\mu_0)/(\sigma_0/\sqrt{n_i})$}
+\end{axis}
+\end{tikzpicture}
+\caption{Пример 2.2: стандартизованные статистики (табл.\ 2.4, стр.\ 57).
+Максимум $Z_{13}=2.54$ — до границы $3$ остаётся запас.}
+\label{fig:ex22z}
+\end{figure}
+
+\paragraph{Расхождение по $\bar n$.} Книга округляет $\bar n = 4.33$ до 4
+и получает границы $2.000/8.000$ (стр.\ 52). Модуль при
+\texttt{method='average'} берёт точное среднее и даёт $2.118/7.882$. Это
+осознанное отличие: округление $n$ — упрощение п.~1 методики, тогда как п.~2
+(точные границы) не требует округления вовсе. Границы при $n = 4$ в точном
+подходе совпадают с книжными.
+
+\section{Вероятности ошибок I и II рода (стр.\ 37–39)}
+
+\begin{align}
+  \alpha &= P(\text{объявлен OOC} \mid \text{процесс IC}), \\
+  \beta  &= P(\text{объявлен IC} \mid \text{процесс OOC}).
+\end{align}
+
+Для 3-сигма границ и нормальной статистики
+$1 - \alpha = P(-3 < Z < 3) = 0.9973$, отсюда
+$FAR = \alpha = 0.0027$, то есть примерно один ложный сигнал на 370
+подгрупп (стр.\ 39).
+
+В модуле $FAR$ считается как сумма двух хвостов
+$P(T < LCL) + P(T > UCL)$ (неравные хвосты, стр.\ 60); для $\beta$ при
+сдвиге $\delta$ используется вероятность не выйти за границы. Для правого
+сдвига это и есть верхняя вероятность $\Phi((UCL - \mu_1)/\sigma_T)$, которая
+используется в приложении~B книги как \texttt{PROB} и в опытах
+\texttt{experiments/cusum}.
+
+\section{Распределение длины серии в случае K (стр.\ 39–50)}
+
+\subsection{Геометрическое распределение (стр.\ 47)}
+
+В случае K длина серии карты Шухарта $N$ распределена геометрически с
+вероятностью успеха $p = 1/ARL_{IC}$:
+
+\begin{equation}
+  P(N = t) = p(1-p)^{t-1}, \qquad P(N \le t) = 1 - (1-p)^t, \qquad t \ge 1,
+\end{equation}
+
+\begin{equation}
+  ARL = \frac{1}{p}, \qquad SDRL = \frac{\sqrt{1-p}}{p}, \qquad
+  MRL = \frac{\ln 0.5}{\ln(1-p)} .
+\end{equation}
+
+Распределение показано на рисунке \ref{fig:geo}.
+При $p = 0.0027$ (то есть $ARL = 370$) книга приводит $MRL = 256.37$
+(стр.\ 47); при $p = 0.002$ ($ARL = 500$) — $MRL = 346.2$. По формулам
+модуль даёт 256.37 и 346.2 соответственно.
+
+\begin{quote}
+\small Тонкость: 2.7\textperthousand{} — это \emph{округлённая} $FAR$
+3-сигма границ нормальной статистики. Точная нормальная $FAR$ при
+$k=3$ равна $2\Phi(-3) = 0.0026998$, и $MRL$ получается 256.12. Книжное
+значение 256.37 воспроизводится только при округлённой $p = 0.0027$.
+\end{quote}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis, width=0.6\textwidth, xmin=0, xmax=1500,
+  xlabel={длина серии $t$}, ylabel={вероятность},
+  legend pos=south east]
+  \addplot[softgray!60, fill=softgray!25, draw=none]
+    coordinates {\rlIcPmfScaled};
+  \addlegendentry{$P(N=t)$ (норм.)}
+  \addplot[alert, line width=0.8pt] coordinates {\rlIcCdf};
+  \addlegendentry{$P(N\le t)$}
+\end{axis}
+\end{tikzpicture}
+\caption{Распределение длины серии $N\sim\mathrm{GEO}(1/370)$ в IC:
+cdf (сплошная) выходит на 1, а pmf (серая область, нормирована к своему
+максимуму) имеет длинный правый хвост. $ARL = \rlIcar$,
+$MRL = \rlIcmrl$.}
+\label{fig:geo}
+\end{figure}
+
+\subsection{Перцентили}
+
+$100q$-й процентиль ($0 < q < 1$) — наименьшее целое $t \ge 1$ с
+$P(N \le t) \ge q$ (стр.\ 42). Для геометрического распределения это
+$\lceil \ln(1-q)/\ln(1-p) \rceil$ с поправкой на целые значения.
+\begin{equation}
+  P_{50}(N) = MRL, \qquad P_{63}(370) = 370,\ P_{63}(500) = 497 .
+\end{equation}
+
+Последнее иллюстрирует Замечание 2.1 (стр.\ 47): карта с $ARL = 500$ даёт
+длину серии меньше $ARL$ примерно в 63\,\% случаев.
+
+\subsection{ANSS, ANOS, ATS, I (стр.\ 48–50)}
+
+\begin{align}
+  ANSS &= ARL, & ANOS &= n\cdot ANSS, \\
+  ATS  &= ARL\cdot l, & I &= ARL\cdot n .
+\end{align}
+
+Здесь $n$ — размер подгруппы, $l$ — интервал между выборками. В модуле эти
+величины — свойства \texttt{RunLengthDistribution} и поля словаря
+\texttt{chart\_performance}; они вычисляются, только если заданы $n$ и/или
+$l$.
+
+\subsection{Вероятность хотя бы одной ложной тревоги (стр.\ 40–41)}
+
+\begin{equation}
+  FAP = 1 - (1 - FAR)^m .
+\end{equation}
+
+При $FAR = 0.0027$ и $m = 25$ это 6.5\,\%, при $m = 300$ — 56\,\%.
+Отсюда критерий проектирования Фазы I: подбирать границы так, чтобы
+контролировать $FAP$, а не только $FAR$ одной подгруппы (рис.\ \ref{fig:fap}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis, width=0.62\textwidth, xmin=0, xmax=300,
+  xlabel={число подгрупп $m$}, ylabel={$FAP$},
+  legend pos=north west]
+  \addplot[black, line width=0.9pt] coordinates {\fapCurve};
+  \addlegendentry{$FAP=1-(1-FAR)^m$}
+  \addplot[alert, dashed, domain=0:300, samples=2] {0.05};
+  \addlegendentry{уровень 5\,\%}
+\end{axis}
+\end{tikzpicture}
+\caption{$FAP$ при $FAR=1/370$: уровень 5\,\% достигается уже при
+$m=\fapMfive$ подгруппах, а при $m=25$ $FAP=\fapMtwentyfive$
+(стр.\ 40–41). Отсюда — проектирование Фазы I по $FAP$, а не по $FAR$.}
+\label{fig:fap}
+\end{figure}
+
+\section{OC-кривые (стр.\ 50–51)}
+
+\begin{equation}
+  \beta(\delta) = P(\text{нет сигнала} \mid \text{сдвиг } \delta), \qquad
+  \delta = \frac{|\mu_1 - \mu_0|}{\sigma_0}.
+\end{equation}
+
+При $\delta < 2$ сдвиг считается малым (стр.\ 60). На рисунке
+\ref{fig:oc} сопоставлены границы примеров 2.3–2.4 и стандартная
+3-сигма карта; рисунок \ref{fig:arlmrl} показывает $ARL(\delta)$ и
+$MRL(\delta)$. Функция
+\texttt{oc\_curve\_normal} возвращает таблицу со столбцами
+$\delta$, $1-\beta$, $\beta$ и $1/P(\text{сигнал})$; столбец
+$1/P(\text{сигнал})$ — не $ARL$ для накопительных схем, а «время до сигнала»
+для одного шага.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis, width=0.48\textwidth, xmin=-4.5, xmax=4.8,
+  ymin=0, xlabel={$Z$}, ylabel={плотность $N(0,1)$},
+  legend pos=north east, legend style={font=\scriptsize}]
+  \addplot[black, line width=0.9pt] coordinates {\tailDensity};
+  \addplot[alert, fill=alert!25, draw=alert] coordinates {\tailLower}
+    \closedcycle;
+  \addlegendentry{$\alpha_L=0.0015$}
+  \addplot[third, fill=third!25, draw=third] coordinates {\tailUpper}
+    \closedcycle;
+  \addlegendentry{$\alpha_U=0.0005$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[myaxis, width=0.48\textwidth, xmin=0, xmax=4,
+  xlabel={сдвиг $\delta$}, ylabel={$P(\text{сигнал}\mid\delta)$},
+  legend pos=south east, legend style={font=\scriptsize}]
+  \addplot[alert, line width=0.9pt] coordinates {\ocUnequal};
+  \addlegendentry{пример 2.3}
+  \addplot[third, dashed, line width=0.9pt] coordinates {\ocOneSided};
+  \addlegendentry{пример 2.4}
+  \addplot[softgray, line width=0.9pt] coordinates {\ocThreeSigma};
+  \addlegendentry{$k=3$}
+\end{axis}
+\end{tikzpicture}
+\caption{Слева — хвосты границ примера 2.3 ($z_{0.0015}=\eqZlower$,
+$z_{0.0005}=\eqZupper$). Справа — мощность OC-кривых: односторонняя карта
+примера 2.4 ($z_{0.0025}=\oneZupper$, $FAR=0.0025$) при $\delta\approx3$
+мощнее двусторонней 3-сигма карты по восходящему сдвигу, но имеет вдвое
+большую $FAR$.}
+\label{fig:oc}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis, width=0.6\textwidth, xmin=0, xmax=4,
+  xlabel={сдвиг $\delta$}, ylabel={число подгрупп}, ymode=log,
+  legend pos=north east]
+  \addplot[black, line width=0.9pt] coordinates {\arlNormal};
+  \addlegendentry{$ARL(\delta)$}
+  \addplot[alert, line width=0.9pt] coordinates {\mrlNormal};
+  \addlegendentry{$MRL(\delta)$}
+\end{axis}
+\end{tikzpicture}
+\caption{Средняя и медианная длина серии для 3-сигма границ. В IC
+$MRL=256.12$ почти вдвое меньше $ARL=370$: медиана честнее описывает
+типичную длину серии (Замечание 2.1, стр.\ 47).}
+\label{fig:arlmrl}
+\end{figure}
+
+\section{Связь с картами главы 4}
+
+Методы карт \texttt{SignChart.run\_length()} и
+\texttt{SignedRankChart.run\_length()} возвращают объект
+\texttt{RunLengthDistribution} с $p = FAR$ карты; вместе с методами
+\texttt{false\_alarm\_probability()} и \texttt{oc\_curve()} они позволяют
+анализировать непараметрические карты теми же показателями, что и
+параметрические, не дублируя формулы. Для CUSUM и EWMA распределение длины
+серии \emph{не} геометрическое, поэтому там используется марковская цепь из
+\texttt{utils/run\_length.py}; модуль главы~2 для них даёт только
+$FAP$ и OC-кривые как функцию вероятности сигнала за шаг.
+
+\section{Проверка и отклонения}
+
+\begin{table}[htbp]
+\centering
+\caption{Проверки модуля}
+\begin{tabular}{lcc}
+\toprule
+Проверка & Результат & Где \\
+\midrule
+Тесты модуля & 41 passed & \texttt{tests/test\_spc\_foundations.py} \\
+Doctest в модуле & 9 passed & \texttt{pytest --doctest-modules} \\
+Быстрые тесты репозитория & 366 passed & \texttt{pytest -m "not slow"} \\
+Примеры книги & 18 из 18 OK & \texttt{npc examples} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Отклонения от книги:
+\begin{enumerate}[nosep]
+  \item $\bar n = 4.33$ не округляется до 4 в методе среднего объёма —
+  границы $2.118/7.882$ вместо $2.000/8.000$ (см.\ раздел~3.3).
+  \item $MRL = 256.12$ при точной нормальной $FAR$; книжное 256.37 — при
+  $p = 0.0027$.
+  \item $\beta$ в \texttt{false\_alarm\_rate(shifted=True)} — это нижняя
+  верхняя вероятность (как \texttt{PROB} приложения~B), а не полная
+  внутренняя вероятность; для симметричных карт эти величины совпадают
+  лишь при точном равенстве границ.
+  \item Опечатка книги в табл.\ 2.2 (стр.\ 54): в столбце 12-й подгруппы
+  напечатано $7.68$, тогда как книжное среднее $4.676$ требует $7.64$.
+  Тестовые данные используют $7.64$ с пометкой.
+\end{enumerate}
+
+\section{Заключение}
+
+Инструментарий главы~2 реализован в одном модуле и сверен с книгой по
+формулам, константам и числам примеров. Он даёт общую «бухгалтерию»
+эффективности (границы, $FAR/FAP$, $ARL/MRL/SDRL$, перцентили, $ANSS/ANOS/ATS/I$,
+OC-кривые), на которую опираются и карты главы~4, и будущие схемы
+главы~5. Отклонения незначительны и задокументированы.
+
+\end{document}

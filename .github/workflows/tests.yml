@@ -1,0 +1,55 @@
+name: tests
+
+# Тесты и линтер. Граф реализаций живёт в хабе spc-graph, поэтому здесь он не
+# пересобирается: свежесть графа проверяется в CI хаба.
+#
+# Зависимости ставятся явным списком, а не через extra `dev`: в extra входит
+# spc-graph, которого нет в индексе пакетов (это соседний приватный репозиторий).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Клонировать пакеты дерева
+        env:
+          SPC_PAT: ${{ secrets.SPC_PAT }}
+        run: |
+          if [ -z "$SPC_PAT" ]; then
+            echo "SPC_PAT не задан — приватные пакеты дерева недоступны"
+            exit 0
+          fi
+          git clone --depth 1 \
+            "https://x-access-token:${SPC_PAT}@github.com/spc-analysis/spc-core.git" \
+            ../spc-core
+          git clone --depth 1 \
+            "https://x-access-token:${SPC_PAT}@github.com/spc-analysis/spc-prep.git" \
+            ../spc-prep
+      - name: Установить зависимости
+        run: |
+          if [ ! -d ../spc-core ]; then
+            echo "пакеты не склонированы — пропуск"; exit 0
+          fi
+          pip install -e ../spc-core -e ../spc-prep
+          pip install -e . pytest pytest-cov ruff hypothesis
+      - name: Линтер
+        run: |
+          if [ ! -d ../spc-core ]; then
+            echo "пакеты не склонированы — пропуск"; exit 0
+          fi
+          ruff check .
+      - name: Тесты
+        run: |
+          if [ ! -d ../spc-core ]; then
+            echo "пакеты не склонированы — пропуск"; exit 0
+          fi
+          pytest -q

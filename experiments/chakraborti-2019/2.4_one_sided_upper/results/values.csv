@@ -1,0 +1,8 @@
+book,example,check,book_value,got,result
+chakraborti-2019,2.4,α_U,0.0025,0.0025,OK
+chakraborti-2019,2.4,α_L,0,0,OK
+chakraborti-2019,2.4,граница только верхняя,'upper','upper',OK
+chakraborti-2019,2.4,LCL отсутствует,True,True,OK
+chakraborti-2019,2.4,z_{0.0025},2.81,2.81,OK
+chakraborti-2019,2.4,UCL = μ_T + 2.81σ_T,2.81,2.81,OK
+chakraborti-2019,2.4,FAR = P(Z > UCL),0.0025,0.0025,OK

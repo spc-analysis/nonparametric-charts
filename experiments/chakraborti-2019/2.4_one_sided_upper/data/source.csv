@@ -1,0 +1,8 @@
+category,name,value,unit
+input,FAR,0.0025,
+expected,α_U,0.0025,
+expected,α_L,0,
+expected,граница только верхняя,upper,
+expected,LCL отсутствует,True,
+expected,z_{0.0025},2.81,
+expected,UCL = μ_T + 2.81σ_T,2.81,

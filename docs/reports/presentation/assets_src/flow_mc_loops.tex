@@ -1,0 +1,66 @@
+% Блок-схема алгоритма Монте-Карло для подбора порога h (три вложенных цикла).
+% Внутренний: шаги одной серии. Средний: m серий. Внешний: кандидаты h.
+\documentclass[border=6pt]{standalone}
+\input{preamble_common}
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  term/.style={draw=third,fill=third!12,rounded corners=8pt,
+               minimum width=3.6cm,minimum height=0.52cm,align=center,
+               font=\scriptsize\bfseries},
+  proc/.style={draw=accent!65,fill=accent!6,rounded corners=2pt,
+               text width=5.9cm,minimum height=0.52cm,align=center,
+               font=\scriptsize,inner sep=2pt},
+  dec/.style={diamond,draw=alert,fill=alert!8,
+              aspect=2.6,minimum width=4.4cm,minimum height=0.86cm,
+              inner sep=0pt},
+  dlab/.style={font=\scriptsize,align=center},
+  ar/.style={-{Latex[length=1.6mm]},thick,draw=ink},
+  yes/.style={font=\tiny,fill=white,inner sep=1pt}
+]
+% ---- основная цепочка ----
+\node[term]                   (start) {Начало};
+\node[proc,below=2.4mm of start]  (input)
+  {Ввод: $k=\delta/2$, цель $\ARL_0$, число серий $m$};
+\node[proc,below=2.4mm of input]  (cand) {Выбрать кандидата $h$};
+\node[proc,below=2.4mm of cand]   (newrun)
+  {Новая серия: $C^{+}=0$, шаги $t=0$};
+\node[proc,below=2.4mm of newrun] (step)
+  {Шаг $t$: $x\sim F$;\quad $C^{+}=\max(0,\ C^{+}+x-k)$};
+\node[dec,below=2.4mm of step]    (d1) {};
+\node[dlab] at (d1) {$C^{+}>h$?};
+\node[proc,below=2.4mm of d1]     (save)
+  {Длина серии $\RL_j=t$, $j=j+1$};
+\node[dec,below=2.4mm of save]    (d2) {};
+\node[dlab] at (d2) {$j>m$?};
+\node[proc,below=2.4mm of d2]     (arl)
+  {$\widehat{\ARL}=\frac{1}{m}\sum_{j}\RL_j$,\quad $\SE=\SDRL/\sqrt{m}$};
+\node[dec,below=2.4mm of arl]     (d3) {};
+\node[dlab] at (d3) {$|\widehat{\ARL}-\ARL_0|\le\text{допуск}$?};
+\node[term,below=2.4mm of d3]     (stop) {Вывод $k$, $h$, $\ARL_0$, $\ARL_1$};
+
+% ---- переходы вниз ----
+\draw[ar] (start)  -- (input);
+\draw[ar] (input)  -- (cand);
+\draw[ar] (cand)   -- (newrun);
+\draw[ar] (newrun) -- (step);
+\draw[ar] (step)   -- (d1);
+\draw[ar] (d1)     -- node[yes,right]{да} (save);
+\draw[ar] (save)   -- (d2);
+\draw[ar] (d2)     -- node[yes,right]{да} (arl);
+\draw[ar] (arl)    -- (d3);
+\draw[ar] (d3)     -- node[yes,right]{да} (stop);
+
+% ---- три возврата: у каждого своя дорожка справа ----
+% внутренний: пока C+ <= h --- следующий шаг
+\draw[ar] (d1.east) -- node[yes,above]{нет} (2.95,0 |- d1.east)
+                    -- (2.95,0 |- step.east) -- (step.east);
+% средний: пока серий меньше m --- новая серия
+\draw[ar] (d2.east) -- node[yes,above]{нет} (3.90,0 |- d2.east)
+                    -- (3.90,0 |- newrun.east) -- (newrun.east);
+% внешний: пока ARL не попал в номинал --- следующий кандидат h
+\draw[ar] (d3.east) -- (4.85,0 |- d3.east)
+                    -- node[yes,above,rotate=90,pos=0.78]{нет: следующий $h$}
+                       (4.85,0 |- cand.east) -- (cand.east);
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,21 @@
+\documentclass[border=10pt]{standalone}
+\input{preamble_common}
+\begin{document}
+\begin{tikzpicture}[
+  node distance=6mm,
+  st/.style={draw=accent,fill=accent!8,rounded corners=3pt,align=center,
+             text width=3.2cm,minimum height=1.0cm,font=\footnotesize,inner sep=3pt},
+  ar/.style={-{Latex[length=2.5mm]},thick,draw=ink}
+]
+\node[st] (data) {Данные\\подгруппы $X_{ij}$, $n$};
+\node[st,right=of data] (stat) {Статистика карты\\$\SN_i$, $\SR_i$};
+\node[st,right=of stat] (search) {Поиск параметра\\(a, h, L, k)};
+\node[st,right=of search] (chart) {Карта и сигнал\\$|Z_i|\ge a$ и т.д.};
+\draw[ar] (data) -- (stat);
+\draw[ar] (stat) -- (search);
+\draw[ar] (search) -- (chart);
+\node[below=4mm of search,font=\scriptsize\itshape,text=softgray,text width=6.5cm,align=center]
+  {движок $\ARL$ + правило поиска ---\\это и есть оптимизируемая часть};
+\draw[->,draw=softgray,dashed] (search.south) ++(0,-0.05) -- ++(0,-3mm);
+\end{tikzpicture}
+\end{document}

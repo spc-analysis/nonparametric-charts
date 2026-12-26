@@ -1,0 +1,25 @@
+\documentclass[border=10pt]{standalone}
+\input{preamble_common}
+\begin{document}
+\begin{tikzpicture}[
+  node distance=7mm,
+  box/.style={draw=accent,fill=accent!8,rounded corners=2pt,align=center,
+              text width=7.4cm,inner sep=4pt,font=\footnotesize},
+  dec/.style={draw=alert,fill=alert!8,rounded corners=2pt,align=center,
+              text width=7.4cm,inner sep=4pt,font=\footnotesize},
+  res/.style={draw=third,fill=third!8,rounded corners=2pt,align=center,
+              text width=7.4cm,inner sep=4pt,font=\footnotesize},
+  ar/.style={-{Latex[length=2mm]},thick,draw=ink}
+]
+\node[box] (init) {Задать $k$, сетку $h_1<h_2<\dots<h_N$,\\ номинал $\ARL_0$;\ \ $j=1$};
+\node[box,below=of init] (next) {Оценить $\ARL(h_j)$ (движок: цепь или Монте-Карло)};
+\node[dec,below=of next] (chk) {$\ARL(h_j)\ge \ARL_0$?};
+\node[res,below=of chk] (hit) {Вернуть $h_j$ --- первый узел, где номинал достигнут};
+\draw[ar] (init) -- (next);
+\draw[ar] (next) -- (chk);
+\draw[ar] (chk) -- node[right,font=\scriptsize]{да} (hit);
+\draw[ar] (chk.east) -- ++(1.8,0) |- node[pos=0.25,right,font=\scriptsize]{нет: $j\leftarrow j+1$} (next.east);
+\node[font=\scriptsize,align=center,anchor=north] at ($(hit.south)+(0,-0.15)$)
+  {если $j>N$ --- расширить сетку или вернуть предел};
+\end{tikzpicture}
+\end{document}

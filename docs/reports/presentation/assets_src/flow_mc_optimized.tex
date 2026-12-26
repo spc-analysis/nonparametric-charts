@@ -1,0 +1,80 @@
+% Блок-схема: оптимизированный алгоритм подбора параметров k и h.
+% Отличия от базовой версии: матрица случайных чисел создаётся один раз
+% до циклов; перебор заменён узким бинарным поиском с векторизацией.
+\documentclass[border=10pt]{standalone}
+\input{preamble_common}
+\usepackage{amssymb}
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  node distance=5mm,
+  term/.style={draw=third,fill=third!10,rounded corners=9pt,
+               minimum width=3.4cm,minimum height=0.78cm,align=center,
+               font=\footnotesize\bfseries},
+  proc/.style={draw=accent,fill=accent!8,rounded corners=2pt,
+               text width=6.0cm,minimum height=0.95cm,align=center,
+               font=\footnotesize,inner sep=3pt},
+  dec/.style={diamond,draw=alert,fill=alert!10,
+              minimum width=4.8cm,minimum height=2.0cm,inner sep=0pt,
+              aspect=2},
+  ar/.style={-{Latex[length=2mm]},thick,draw=ink},
+  dl/.style={font=\scriptsize,align=center}
+]
+% ----------------  центральная цепочка  ----------------
+\node[term] (start) {Начало};
+\node[proc,below=of start] (input)
+  {Ввод сдвига $\delta$, цели $\ARL_0$,\\ $N=2500$ и допуска $3\%$};
+\node[proc,below=of input] (kh)
+  {Вычислить $k=\delta/2$\\ и старт $h_{\text{start}}$ (Зигмунд)};
+\node[proc,below=of kh] (corridor)
+  {Задать узкий коридор\\ $[\text{low},\text{high}]$ вокруг $h_{\text{start}}$};
+\node[proc,below=of corridor] (genmat)
+  {Генерация единой матрицы\\ шума $[2500\times\text{max\_steps}]$};
+\node[proc,below=of genmat] (mid)
+  {Взять середину коридора:\\ $\text{mid}=(\text{low}+\text{high})/2$};
+\node[proc,below=of mid] (reset)
+  {Сброс векторов:\\ $C^{+}[2500]=0$, активны все};
+\node[proc,below=of reset] (vstep)
+  {Векторный шаг $t$ (по всем\\ активным прогонам сразу):\\
+   $C^{+}=\max(0,\ C^{+}+X[:,t]-k)$};
+\node[proc,below=of vstep] (exclude)
+  {Прогоны с $C^{+}>\text{mid}$\\ исключить, записать шаг $t$};
+\node[dec,below=of exclude] (d1) {};
+\node[dl] at (d1) {Остались активные\\ прогоны?};
+\node[proc,below=of d1] (arl)
+  {$\ARL_{\text{тест}}=\operatorname{mean}(\text{шаги})$};
+\node[dec,below=of arl] (d2) {};
+\node[dl] at (d2) {$|\ARL_{\text{тест}}-\ARL_0|$\\ $\le$ допуск $3\%$?};
+\node[proc,below=of d2] (arl1)
+  {Векторный расчёт $\ARL_1$\\ для найденного $h=\text{mid}$};
+\node[proc,below=of arl1] (out)
+  {Вывод итоговых $k$, $h$,\\ $\ARL_0$ и $\ARL_1$};
+\node[term,below=of out] (stop) {Конец};
+
+% ----------------  прямые переходы  ----------------
+\draw[ar] (start)    -- (input);
+\draw[ar] (input)    -- (kh);
+\draw[ar] (kh)       -- (corridor);
+\draw[ar] (corridor) -- (genmat);
+\draw[ar] (genmat)   -- (mid);
+\draw[ar] (mid)      -- (reset);
+\draw[ar] (reset)    -- (vstep);
+\draw[ar] (vstep)    -- (exclude);
+\draw[ar] (exclude)  -- (d1);
+\draw[ar] (d1)       -- node[dl,right,yshift=1pt]{Нет (все пробили порог)} (arl);
+\draw[ar] (arl)      -- (d2);
+\draw[ar] (d2)       -- node[dl,right,yshift=1pt]{Да} (arl1);
+\draw[ar] (arl1)     -- (out);
+\draw[ar] (out)      -- (stop);
+
+% ----------------  возвраты  ----------------
+% внутренний цикл: остались активные? -- Да --> векторный шаг t
+\draw[ar] (d1.east) -- node[dl,above]{Да} (4.20,0 |- d1.east)
+                  -- (4.20,0 |- vstep.east) -- (vstep.east);
+% внешний цикл: |ARL-ARL0| > 3%? -- Нет (сузить коридор) --> новый mid
+\draw[ar] (d2.east) -- (6.60,0 |- d2.east)
+                  -- node[dl,rotate=90,above,pos=0.72]
+                     {Нет: сузить $[\text{low},\text{high}]$}
+                     (6.60,0 |- mid.east) -- (mid.east);
+\end{tikzpicture}
+\end{document}

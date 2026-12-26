@@ -1,0 +1,61 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": [
+    "opencode-parser"
+  ],
+  "instructions": [
+    ".opencode/rules/*.md",
+    ".opencode/memory/*.md"
+  ],
+  "mcp": {
+    "servers": {
+      "graphify": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "graphify-mcp"
+        ]
+      }
+    }
+  },
+  "references": {
+    "spc-core": {
+      "path": "../spc-core",
+      "description": "library: spc_core"
+    },
+    "parametric-charts": {
+      "path": "../parametric-charts",
+      "description": "library: parametric_charts"
+    },
+    "spc-prep": {
+      "path": "../spc-prep",
+      "description": "library: spc_prep"
+    },
+    "spc-graph": {
+      "path": "../spc-graph",
+      "description": "hub: spc_hub"
+    },
+    "spc-attribute": {
+      "path": "../spc-attribute",
+      "description": "library: spc_attribute"
+    }
+  },
+  "permissions": [
+    {
+      "action": "subagent",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git reset --hard *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git clean -fd *",
+      "effect": "deny"
+    }
+  ]
+}

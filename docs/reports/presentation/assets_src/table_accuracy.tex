@@ -1,0 +1,17 @@
+\documentclass[border=8pt]{standalone}
+\input{preamble_common}
+\input{optimization_mc_macros.tex}
+\begin{document}
+\color{ink}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Карта} & \textbf{худший узел} & \textbf{расхождение} & \textbf{в единицах $\SE$} \\
+\midrule
+CUSUM-$\SN$ & $\AccSnsWorstParam$ & $\AccSnsRel\%$ & $\AccSnsSe$ \\
+CUSUM-$\SR$ & $\AccSrsWorstParam$ & $\AccSrsRel\%$ & $\AccSrsSe$ \\
+EWMA-$\SN$  & $\AccEwsWorstParam$ & $\AccEwsRel\%$ & $\AccEwsSe$ \\
+EWMA-$\SR$  & $\AccEwrWorstParam$ & $\AccEwrRel\%$ & $\AccEwrSe$ \\
+\bottomrule
+\end{tabular}
+\end{document}

@@ -1,0 +1,28 @@
+\documentclass[border=8pt]{standalone}
+\input{preamble_common}
+\input{optimization_mc_macros.tex}
+\begin{document}
+\color{ink}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{Карта} & \textbf{Поиск} & \textbf{Параметр} & \textbf{Оценок} & \textbf{Время, с} \\
+\midrule
+CUSUM-$\SN$ & перебор, полный $\RL$ & $h=\SnsFullParam$ & \SnsFullEvals & \SnsFullSec \\
+            & перебор, только $\ARL$ & $h=\SnsArlParam$ & \SnsArlEvals & \SnsArlSec \\
+            & бисекция & $h=\SnsBisParam$ & \SnsBisEvals & \SnsBisSec \\
+\midrule
+CUSUM-$\SR$ & перебор, полный $\RL$ & $h=\SrsFullParam$ & \SrsFullEvals & \SrsFullSec \\
+            & перебор, только $\ARL$ & $h=\SrsArlParam$ & \SrsArlEvals & \SrsArlSec \\
+            & бисекция & $h=\SrsBisParam$ & \SrsBisEvals & \SrsBisSec \\
+\midrule
+EWMA-$\SN$  & перебор, полный $\RL$ & $L=\EwsFullParam$ & \EwsFullEvals & \EwsFullSec \\
+            & перебор, только $\ARL$ & $L=\EwsArlParam$ & \EwsArlEvals & \EwsArlSec \\
+            & бисекция & $L=\EwsBisParam$ & \EwsBisEvals & \EwsBisSec \\
+\midrule
+EWMA-$\SR$  & перебор, полный $\RL$ & $L=\EwrFullParam$ & \EwrFullEvals & \EwrFullSec \\
+            & перебор, только $\ARL$ & $L=\EwrArlParam$ & \EwrArlEvals & \EwrArlSec \\
+            & бисекция & $L=\EwrBisParam$ & \EwrBisEvals & \EwrBisSec \\
+\bottomrule
+\end{tabular}
+\end{document}

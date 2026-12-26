@@ -1,0 +1,7 @@
+category,name,value,unit
+input,SN_BOOK,"[0, -8, -2, 2, -6, 0, 4, 2, 3, -2, 0, 6, 2, 2, 2]",
+expected,LCL,-10,
+expected,CL,0,
+expected,UCL,10,
+expected,a,10,
+expected,число нарушений,0,

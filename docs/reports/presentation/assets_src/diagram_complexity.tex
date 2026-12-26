@@ -1,0 +1,14 @@
+\documentclass[border=8pt]{standalone}
+\input{preamble_common}
+\begin{document}
+\color{ink}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Поиск} & \textbf{Число оценок $\ARL$} & \textbf{Схема} \\
+\midrule
+Перебор по сетке & $O(N)$ & $h_1\to h_2\to\dots\to h_N$ \\
+Бисекция        & $O(\log N)$ & расширение $1,2,4,\dots$ + деление \\
+\bottomrule
+\end{tabular}
+\end{document}

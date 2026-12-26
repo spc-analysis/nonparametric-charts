@@ -1,0 +1,18 @@
+\documentclass[border=10pt]{standalone}
+\input{preamble_common}
+\begin{document}
+\begin{tikzpicture}[
+  node distance=3.4mm,
+  box/.style={draw=accent,fill=accent!8,rounded corners=2pt,align=center,
+              text width=6.0cm,inner sep=3pt,font=\footnotesize},
+  ar/.style={-{Latex[length=2mm]},thick,draw=ink}
+]
+\node[box] (row) {Одна траектория: $S_t$,\quad $h_1<h_2<\dots<h_N$};
+\node[box,below=of row] (mom) {$\tau(h_1)\le\tau(h_2)\le\dots\le\tau(h_N)$};
+\node[box,below=of mom] (fill) {$S_t>h_i$ $\Rightarrow$ $\RL_j(h_i)=t$};
+\node[box,below=of fill] (out) {заполнены $\RL_j(h_i)$, $i=1,\dots,N$};
+\draw[ar] (row) -- (mom);
+\draw[ar] (mom) -- (fill);
+\draw[ar] (fill) -- (out);
+\end{tikzpicture}
+\end{document}

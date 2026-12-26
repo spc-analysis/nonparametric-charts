@@ -1,0 +1,30 @@
+\documentclass[border=10pt]{standalone}
+\input{preamble_common}
+\begin{document}
+\begin{tikzpicture}[
+  node distance=7mm,
+  box/.style={draw=accent,fill=accent!8,rounded corners=2pt,align=center,
+              text width=6.4cm,inner sep=4pt,font=\footnotesize},
+  dec/.style={draw=alert,fill=alert!8,rounded corners=2pt,align=center,
+              text width=6.4cm,inner sep=4pt,font=\footnotesize},
+  res/.style={draw=third,fill=third!8,rounded corners=2pt,align=center,
+              text width=6.4cm,inner sep=4pt,font=\footnotesize},
+  ar/.style={-{Latex[length=2mm]},thick,draw=ink}
+]
+\node[box] (init) {Для узла $(k,h)$: $m$ траекторий, предел $t_{\max}$\\
+  $U_0=L_0=0$, флаги сигнала $\mathrm{false}$};
+\node[box,below=of init] (loop) {Шаг $t=1,\dots,t_{\max}$;\\ если все траектории дали сигнал --- выход};
+\node[box,below=of loop] (step) {$Z_t\sim F$ для активных траекторий\\
+  $U_t=\max\{0,\,U_{t-1}+Z_t-k\}$\\
+  $L_t=\min\{0,\,L_{t-1}+Z_t+k\}$};
+\node[dec,below=of step] (chk) {Сигнал: $U_t\ge h$ или $L_t\le -h$?\\
+  (фиксируем длину траектории $\RL_j=t$)};
+\node[res,below=of chk] (res) {$\widehat{\ARL}=\frac1m\sum \RL_j$,\qquad
+  $\SE=\SDRL/\sqrt m$};
+\draw[ar] (init) -- (loop);
+\draw[ar] (loop) -- (step);
+\draw[ar] (step) -- (chk);
+\draw[ar] (chk) -- node[right,font=\scriptsize]{да, для всех} (res);
+\draw[ar] (chk.east) -- ++(1.5,0) |- node[pos=0.25,right,font=\scriptsize]{нет} (loop.east);
+\end{tikzpicture}
+\end{document}

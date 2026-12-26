@@ -1,0 +1,10 @@
+category,name,value,unit
+input,SR_BOOK,"[2, -10, 10, -8, -2, 2, 10, -2, -8, -8, 10, 6, -8, 4, -2, 0, 2, 10, -6, -2]",
+input,VIOLATIONS_BOOK,"[2, 3, 7, 11, 18]",
+expected,LCL,-10,
+expected,CL,0,
+expected,UCL,10,
+expected,a,10,
+expected,SR_max = n(n+1)/2,10,
+expected,FAR (точное 0.125),0.125,
+expected,ARL_IC,8,

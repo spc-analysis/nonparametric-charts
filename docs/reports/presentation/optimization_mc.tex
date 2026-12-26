@@ -1,0 +1,593 @@
+% !TEX program = pdflatex
+% Презентация: об оптимизации алгоритма поиска параметров
+% непараметрических контрольных карт методом Монте-Карло.
+% Первоисточник: Chakraborti & Graham (2019), Nonparametric SPC, Wiley.
+% Сборка: make -C docs/reports presentation (два прохода pdflatex).
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+% ------------------------------------------------------------------ %
+%  Палитра и стиль — как у отчётов проекта
+% ------------------------------------------------------------------ %
+\definecolor{accent}{RGB}{46,134,171}   % акцент  #2E86AB
+\definecolor{alert}{RGB}{178,34,34}     % сигнал/номинал  #B22222
+\definecolor{third}{RGB}{60,110,71}     % оптимизация  #3C6E47
+\definecolor{softgray}{RGB}{128,128,128}
+\definecolor{ink}{RGB}{26,26,26}
+
+\usefonttheme{serif}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{title}{fg=ink}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{alerted text}{fg=alert}
+\setbeamercolor{block title}{fg=white,bg=accent}
+\setbeamercolor{block body}{bg=accent!8}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{frametitle}{%
+  \vspace{0.6em}\insertframetitle\par\vspace{0.15em}%
+  \textcolor{accent}{\rule{\textwidth}{0.6pt}}%
+}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{title}{size=\LARGE,series=\bfseries}
+\setlength{\parskip}{0.3em}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  commentstyle=\itshape\color{softgray},
+  keywordstyle=\color{accent},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=none,
+}
+
+\newcommand{\SN}{\mathrm{SN}}
+\newcommand{\SR}{\mathrm{SR}}
+\newcommand{\ARL}{\mathrm{ARL}}
+\newcommand{\SDRL}{\mathrm{SDRL}}
+\newcommand{\SE}{\mathrm{SE}}
+\newcommand{\FAR}{\mathrm{FAR}}
+\newcommand{\RL}{\mathrm{RL}}
+\newcommand{\IC}{\mathrm{IC}}
+\newcommand{\OOC}{\mathrm{OOC}}
+
+% Числа слайдов — из прогона опыта (02_gen_slides_macros.py).
+% Файл макросов ищется в каталоге презентации (TEXINPUTS в Makefile).
+\input{optimization_mc_macros.tex}
+
+% Рисунки из results/: путь работает и из docs/reports, и из папки.
+\graphicspath{{presentation/}{../results/experiments/optimization/}%
+              {../../results/experiments/optimization/}}
+
+\title{Об оптимизации алгоритма поиска параметров\\непараметрических контрольных карт}
+\subtitle{бисекция, кэш и один проход по сетке}
+\author{}
+\date{}
+
+\begin{document}
+
+% ================================================================== %
+%  1. Контрольные карты: что это и где применяются
+% ================================================================== %
+\begin{frame}{Контрольные карты процесса}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Что это.} Это <<приборная панель>> процесса: из данных
+      считают один показатель и рисуют его на графике с центральной
+      линией и двумя границами.
+
+      \smallskip
+      \textbf{Как читать.} Пока точки держатся у центра --- процесс
+      стабилен. Вышла за границу --- \emph{сигнал}: пора искать
+      причину, а не подкручивать уставку.
+
+      \smallskip
+      \textbf{Две ошибки} --- и баланс между ними задают границами:
+      \begin{itemize}
+        \item \emph{ложная тревога}: сигнал там, где всё в порядке;
+        \item \emph{пропуск}: поломка осталась незамеченной.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \small
+      \textbf{Где применяют:}
+      \begin{itemize}
+        \item завод: размеры, прочность, примеси;
+        \item химия и металлургия: концентрация, твёрдость;
+        \item медицина: время отклика, дозировка;
+        \item ИТ: задержки, доля ошибок.
+      \end{itemize}
+
+      \medskip
+      \begin{block}{Ключевой показатель}
+        \footnotesize
+        $\ARL$ --- сколько подгрупп в среднем ждать до сигнала.
+        Именно его мы держим под контролем.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+%  2. Непараметрические карты: преимущества и особенности
+% ================================================================== %
+\begin{frame}{Непараметрические карты}
+  \small
+  \textbf{В чём проблема обычных карт.} Классические $\bar X$, $R$, $S$
+  рассчитаны на нормальное распределение. Если данные другие ---
+  с выбросами, скошенные, --- реальная частота ложных тревог уезжает
+  от заданной, и карта врёт.
+
+  \medskip
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \textbf{Что дают непараметрические}
+      \begin{itemize}
+        \item работают при \emph{любом} распределении;
+        \item ложные тревоги --- не <<примерно>>, а точно;
+        \item годятся для маленьких выборок.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \textbf{Чем платят}
+      \begin{itemize}
+        \item распределения статистики надо задавать
+              таблицами или численно;
+        \item часть чувствительности теряется;
+        \item границы приходится \emph{подбирать численно}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+
+  \medskip
+  \begin{block}{}
+    \footnotesize
+    Берём две карты: $\SN$ (по знакам) и $\SR$ (по знаковым рангам).
+    Обе не боятся ни формы распределения, ни выбросов.
+  \end{block}
+\end{frame}
+
+% ================================================================== %
+%  3. Карты Шухарта SN/SR, CUSUM, EWMA и их параметры
+% ================================================================== %
+\begin{frame}{Карты Шухарта, CUSUM и EWMA}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \small
+      \textbf{Карта Шухарта} --- смотрит только на текущую точку
+      \[
+        \SN_i=\textstyle\sum_{j}\operatorname{sign}(X_{ij}-\mu_0)
+      \]
+      \[
+        \mathrm{LCL}=-a,\quad \mathrm{CL}=0,\quad \mathrm{UCL}=+a
+      \]
+      Сигнал: $|Z_i|\ge a$. \emph{Подбираем $a$.}
+
+      \smallskip
+      \textbf{EWMA} --- сглаживает, ловит малые сдвиги
+      \[
+        Z_t=\lambda S_t+(1-\lambda)Z_{t-1}
+      \]
+      \[
+        \mathrm{UCL}=-LCL=L\sqrt{\frac{\lambda\,\sigma_S^2}{2-\lambda}}
+      \]
+      \emph{$\lambda$ задаём, $L$ подбираем.}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \small
+      \textbf{CUSUM} --- копит отклонения, ловит долгий сдвиг
+      \[
+        S_t^{+}=\max\{0,\ S_{t-1}^{+}+Z_t-k\}
+      \]
+      \[
+        S_t^{-}=\min\{0,\ S_{t-1}^{-}+Z_t+k\}
+      \]
+      \[
+        \mathrm{LCL}=-h,\quad \mathrm{CL}=0,\quad \mathrm{UCL}=+h
+      \]
+      Сигнал: $S_t^{+}\ge h$ или $S_t^{-}\le -h$.\\
+      \emph{$k$ --- по сдвигу, $h$ подбираем.}
+
+      \smallskip
+      \begin{block}{Общее у всех трёх}
+        \footnotesize
+        Найти параметр, при котором $\ARL$ в норме равен номиналу
+        (обычно 370 или 500). Больше ничего искать не нужно.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+%  4. Методы поиска параметров
+% ================================================================== %
+\begin{frame}{Как найти параметр карты}
+  \small
+  \textbf{Задача одна для всех карт:} подобрать $a$, $L$ или $h$ так,
+  чтобы $\ARL$ в норме совпал с номиналом. Различаются только способы
+  \emph{посчитать} $\ARL$.
+
+  \begin{center}
+  \footnotesize
+  \begin{tabular}{@{}p{2.6cm}p{3.9cm}p{6.0cm}@{}}
+    \toprule
+    Способ & Что делает & Плюс и минус \\
+    \midrule
+    книжный &
+      готовое правило из таблиц &
+      быстро; но только для типовых случаев \\
+    \addlinespace
+    марковская цепь &
+      точный расчёт $\ARL$ &
+      без ошибки; но память растёт с $h$ и $n$ \\
+    \addlinespace
+    Монте-Карло &
+      розыгрыш процесса &
+      универсально; но медленно и зашумлённо \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \smallskip
+  \begin{block}{Наблюдение}
+    \footnotesize
+    Исходный алгоритм перебирает сетку значений и в каждой точке считает
+    $\ARL$. Отсюда три независимых резерва: \emph{не перебирать все точки},
+    \emph{не считать одну точку дважды} и \emph{не запускать отдельный
+    расчёт на каждую точку}.
+  \end{block}
+\end{frame}
+
+% ================================================================== %
+%  5. Метод Монте-Карло: блок-схема, формулы, недостаток
+% ================================================================== %
+\begin{frame}{Метод Монте-Карло: как работает}
+  \small
+  \textbf{Идея в одной фразе.} Вместо формул --- розыгрыш: много раз
+  <<проигрываем>> процесс и смотрим, сколько подгрупп в среднем
+  ждать до сигнала.
+
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \centering
+      \includegraphics[height=0.66\textheight]{assets/flow_mc_loops.png}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Три вложенных цикла}
+      \begin{itemize}
+        \item \emph{внутренний} --- шаги одной серии:
+              генерируем $x\sim F$, наращиваем $C^{+}$;
+        \item \emph{средний} --- $m$ серий при одном $h$:
+              среднее по ним и даёт оценку
+              \[
+                \widehat{\ARL}=\frac1m\sum_{j=1}^{m}\RL_j
+              \]
+        \item \emph{внешний} --- перебор $h$, пока
+              $\widehat{\ARL}\approx\ARL_0$.
+      \end{itemize}
+
+      \begin{block}{Главный недостаток}
+        \scriptsize
+        Каждый кандидат $h$ --- \emph{отдельная} симуляция: время
+        растёт как $O(N\cdot\overline{\RL})$, а оценка зашумлена
+        ($\SE\propto1/\sqrt m$).
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+%  6. Оптимизация, приём 1: бисекция вместо перебора
+% ================================================================== %
+\begin{frame}{Приём 1: бисекция вместо перебора}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \small
+      \textbf{Свойство, на котором всё держится.}
+      Чем строже граница, тем реже сигнал: $\ARL$ \emph{растёт}
+      вместе с $h$ (CUSUM) и с $L$ (EWMA). На монотонной функции
+      отрезок можно делить пополам.
+
+      \smallskip
+      \textbf{Как ищем:} расширяем верхнюю границу $1,2,4,\dots$, пока
+      $\ARL\ge\ARL_0$, затем делим отрезок пополам, пока он не станет
+      уже допуска. Было $O(N)$ оценок, стало $O(\log N)$.
+
+      \begin{block}{Что это даёт}
+        \scriptsize
+        Число оценок почти не зависит от плотности сетки.\\
+        CUSUM-$\SR$, $\ARL_0=3200$: \BisSrsHighLinear{} оценок,
+        \BisSrsHighLinearSec{} с $\rightarrow$
+        \BisSrsHighBisect{} и \BisSrsHighBisectSec{} с.\\
+        EWMA-$\SN$, $\ARL_0=500$: \BisEwsMidLinear{} и
+        \BisEwsMidLinearSec{} с $\rightarrow$
+        \BisEwsMidBisect{} и \BisEwsMidBisectSec{} с.
+      \end{block}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \centering
+      \includegraphics[height=0.78\textheight]{assets/flow_bisect_white.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+%  7. Оптимизация, приём 2: кэш посчитанного
+% ================================================================== %
+\begin{frame}{Приём 2: кэш посчитанного}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      \small
+      \textbf{Ключ} — распределение шага подгруппы и $(k,h)$.
+      Одна и та же точка считается один раз, дальше берётся
+      готовая $\ARL$; хранится только число, не распределение.
+
+      \smallskip
+      \textbf{Когда помогает.} Когда задачи идут потоком: один и тот же
+      тип карты подбирают под разные номиналы, для одностороннего и
+      двустороннего варианта. В пакете из \SnsCacheTasks{} задач подряд
+      примерно половина обращений попадает в кэш.
+
+      \smallskip
+      \textbf{Цена.} Память и риск устаревших записей: в ключ должна
+      входить версия методики, иначе кэш вернёт $\ARL$, посчитанную
+      по старым правилам.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{assets/table_cache_white.png}
+
+      \vspace{1.2em}
+      \scriptsize
+      \raggedright
+      Один прогон из шести задач: общий кэш против сброса перед каждой
+      задачей. Время --- суммарное, в секундах.
+
+      \vspace{0.8em}
+      \raggedright
+      Если задачи разовые и не повторяются, кэш не даёт ничего:
+      все обращения --- промахи.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+%  8. Оптимизация, приём 3: один проход вместо прогона на каждом h
+% ================================================================== %
+\begin{frame}{Приём 3: один проход вместо прогона на каждом $h$}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \centering
+      \includegraphics[height=0.74\textheight]{assets/flow_curve_pass_white.png}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \small
+      \textbf{Проблема.} В переборе на каждом узле запускается
+      отдельная симуляция: время растёт как $N\cdot\overline{\RL}$,
+      где $N$ --- число узлов.
+
+      \smallskip
+      \textbf{Что делаем.} Считаем не точку, а всю кривую $\ARL(h)$
+      за один проход: одни и те же реализации шага обслуживают сразу
+      все пороги, и каждая серия останавливается на своём.
+
+      \smallskip
+      \textbf{Цена прохода.} $\overline{\RL}$ вместо
+      $N\cdot\overline{\RL}$: \CurveNodes{} узлов за
+      \CurvePassMin--\CurvePassMax{} с, тогда как перебор по тем же
+      картам идёт в \CurveSpeedupMin--\CurveSpeedupMax{} раза дольше.
+
+      \begin{block}{Зачем это нужно}
+        \scriptsize
+        Без готовой кривой бисекция экономит только вызовы, а каждый
+        вызов всё равно стоит отдельной симуляции. Кривая превращает
+        выигрыш в оценках в выигрыш по времени.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+%  9. Точность прохода и расхождения с прямой оценкой
+% ================================================================== %
+\begin{frame}{Точность прохода и расхождения}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \small
+      \textbf{Что сверяли.} \AccPoints{} точек: по пять узлов на карту.
+      Для каждой сравнивали $\ARL$ из прохода по сетке с отдельной
+      симуляцией на том же узле и с тем же зерном.
+
+      \smallskip
+      \textbf{Худший узел по карте}
+
+      \begin{center}
+      \scriptsize
+      \includegraphics[width=\linewidth]{assets/table_accuracy_white.png}
+      \end{center}
+
+      \scriptsize
+      Наибольшее расхождение --- \AccMaxRel\%: \AccWorstChart{},
+      параметр \AccWorstParam. Это около \AccWorstSe{} стандартных
+      ошибок прямой оценки, то есть шум симуляции, а не сдвиг метода.
+    \end{column}
+
+    \begin{column}{0.47\textwidth}
+      \small
+      \textbf{Согласие с точным движком}
+
+      Параметр, найденный по кривой, против точной марковской цепи:
+
+      \begin{center}
+      \scriptsize
+      \renewcommand{\arraystretch}{1.25}
+      \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        Карта & цепь & Монте-Карло & $\Delta$ \\
+        \midrule
+        CUSUM-$\SN$ & \AgrSnsExact & \AgrSnsSim & \AgrSnsGap \\
+        CUSUM-$\SR$ & \AgrSrsExact & \AgrSrsSim & \AgrSrsGap \\
+        EWMA-$\SN$  & \AgrEwsExact & \AgrEwsSim & \AgrEwsGap \\
+        EWMA-$\SR$  & \AgrEwrExact & \AgrEwrSim & \AgrEwrGap \\
+        \bottomrule
+      \end{tabular}
+      \end{center}
+
+      \scriptsize
+      На найденном параметре $\ARL$ расходится с точной на
+      \AgrArlRelMin--\AgrArlRelMax\%: шум оценки, а не ошибка поиска.
+
+      \vspace{0.6em}
+      \begin{block}{Где расхождение больше}
+        \scriptsize
+        На пологом участке кривой соседние $h$ дают почти одинаковую
+        $\ARL$ --- ошибиться в параметре легко, а на качестве карты
+        это не сказывается.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+%  10. Результаты экспериментов на модельных данных
+% ================================================================== %
+\begin{frame}{Результаты экспериментов}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.27\textwidth}
+      \scriptsize
+      \textbf{Как проверяли}
+
+      На модельных данных искали параметр под $\ARL_{\IC}=500$:
+      \begin{itemize}
+        \item Монте-Карло: прямой перебор;
+        \item оптимизированный: бисекция.
+      \end{itemize}
+
+      \textbf{Кэш} на шести задачах подряд:
+      $\SnsCacheSpeedup\times$ и $\SrsCacheSpeedup\times$.
+    \end{column}
+
+    \begin{column}{0.71\textwidth}
+      \centering
+      \scriptsize
+      \textbf{Марковская цепь: прямой перебор против бисекции}
+
+      \begin{tabular}{@{}lrrrrrr@{}}
+        \toprule
+        & \multicolumn{4}{c}{перебор} & \multicolumn{2}{c}{бисекция} \\
+        \cmidrule(lr){2-5}\cmidrule(lr){6-7}
+        Карта & $h$/$L$ & оценок & время, с
+              & $h$/$L$ & оценок & время, с \\
+        \midrule
+        CUSUM-$\SN$ & \SnsFullParam & \SnsFullEvals & \SnsFullSec
+                    & \SnsBisParam  & \SnsBisEvals  & \SnsBisSec \\
+        CUSUM-$\SR$ & \SrsFullParam & \SrsFullEvals & \SrsFullSec
+                    & \SrsBisParam  & \SrsBisEvals  & \SrsBisSec \\
+        EWMA-$\SN$  & \EwsFullParam & \EwsFullEvals & \EwsFullSec
+                    & \EwsBisParam  & \EwsBisEvals  & \EwsBisSec \\
+        EWMA-$\SR$  & \EwrFullParam & \EwrFullEvals & \EwrFullSec
+                    & \EwrBisParam  & \EwrBisEvals  & \EwrBisSec \\
+        \bottomrule
+      \end{tabular}
+
+      \vspace{0.8em}
+      \textbf{Монте-Карло: прямой перебор против бисекции}
+
+      \begin{tabular}{@{}lrrrrrr@{}}
+        \toprule
+        & \multicolumn{4}{c}{перебор} & \multicolumn{2}{c}{бисекция} \\
+        \cmidrule(lr){2-5}\cmidrule(lr){6-7}
+        Карта & $h$/$L$ & оценок & время, с
+              & $h$/$L$ & оценок & время, с \\
+        \midrule
+        CUSUM-$\SN$ & --- & \SnsMcScanEvals & \SnsMcScanSec
+                    & --- & \SnsMcBisEvals & \SnsMcBisSec \\
+        CUSUM-$\SR$ & --- & \SrsMcScanEvals & \SrsMcScanSec
+                    & --- & \SrsMcBisEvals & \SrsMcBisSec \\
+        EWMA-$\SN$  & --- & \EwsMcScanEvals & \EwsMcScanSec
+                    & --- & \EwsMcBisEvals & \EwsMcBisSec \\
+        EWMA-$\SR$  & --- & \EwrMcScanEvals & \EwrMcScanSec
+                    & --- & \EwrMcBisEvals & \EwrMcBisSec \\
+        \bottomrule
+      \end{tabular}
+
+      \vspace{0.5em}
+
+      \textcolor{ink}{Время --- в секундах; оценок --- сколько раз
+      запускался расчёт $\ARL$.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+%  11. Выводы и дальнейшие предположения
+% ================================================================== %
+\begin{frame}{Выводы и что дальше}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.55\textwidth}
+      \scriptsize
+      \begin{itemize}
+        \item \textbf{Бисекция помогает там, где сетка плотная.}
+              EWMA: оценок становится в разы меньше, время ---
+              в \EwsSpeedup--\EwrSpeedup{} раз меньше; CUSUM-$\SR$ ---
+              в \SrsSpeedup~раза.
+        \item \textbf{Кэш выгоден, когда задач много подряд}
+              ($\SnsCacheSpeedup\times$ и $\SrsCacheSpeedup\times$
+              на шести задачах).
+        \item \textbf{Один проход по сетке снимает главное ограничение.}
+              \CurveNodes{} узлов за \CurvePassMax{} с вместо перебора
+              в \CurveSpeedupMin--\CurveSpeedupMax{} раза дольше.
+        \item \textbf{С Монте-Карло бисекция тоже выигрывает.}
+              На всех четырёх картах время поиска падает в
+              \SnsMcSpeedup--\SrsMcSpeedup{} раз.
+        \item \textbf{Точность не пострадала.}
+              Расхождение с прямой оценкой --- до \AccMaxRel\%, с точным
+              движком --- до \AgrArlRelMax\%.
+      \end{itemize}
+
+      \begin{block}{Дальнейшие шаги}
+        \scriptsize
+        Перенести схему на другие карты и на многомерные статистики;
+        кэш между повторными подборами; допуск по $\ARL$ вместо точного
+        попадания.
+      \end{block}
+    \end{column}
+
+    \begin{column}{0.45\textwidth}
+      \centering
+      \includegraphics[width=0.95\linewidth]{fig_data.png}
+
+      \scriptsize
+      \textbf{Проверка на реальных данных:} на первых десяти подгруппах
+      ложных тревог нет, а сдвиг $+2\sigma$ карта ловит сразу.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ================================================================== %
+\begin{frame}[plain]
+  \centering
+  \vfill
+  {\Large\bfseries Спасибо за внимание}
+
+  \vspace{1em}
+  {\footnotesize\color{softgray}
+   Код: \texttt{spc\_core/run\_length\_design.py},\\
+   опыт: \texttt{experiments/optimization/01\_search\_cost.py}\\
+   Chakraborti \& Graham (2019), \emph{Nonparametric SPC}, Wiley}
+  \vfill
+\end{frame}
+
+\end{document}

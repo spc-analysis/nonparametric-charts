@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "profile": "harness/profiles/nonparametric.json",
+  "files": {
+    ".opencode/agents/nonparametric-engineer.md": "fafa4b8f4a5a3ebf3518161641094a5669501c11653b55b2caeefbcebf8ecafa",
+    ".opencode/rules/book-first.md": "1fd35a517cac59b4f77a6c2a6152d767442313c65650adb197b485b9a229ecf6",
+    ".opencode/rules/graph-first.md": "54d9f060dc6e68f1a0cd8563fd2edd1efd36c34c4c1df43fadbfdf9ae2f9c750",
+    ".opencode/rules/repo-scope.md": "4e481eccf766d54a631f44358bfbc9e6f037ee3bec541aaef7f3513ef4c979a9",
+    "AGENTS.md": "319db33f5cfb09ec0757b5e9c315b428b2a4a26f39b9003cf067766d9a25b9d4",
+    ".opencode/opencode.json": "6db02b36b4d90d0f9fbb73995ed988754c35b0d988234433e47986a039c65319",
+    ".gitignore": "7d7f2a4eb62b361d07bd5b38143de316973f5d9baf64d2a785ea488563e71419"
+  }
+}

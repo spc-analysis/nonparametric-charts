@@ -1,0 +1,11 @@
+category,name,value,unit
+input,SN_BOOK,"[0, -8, -2, 2, -6, 0, 4, 2, 3, -2, 0, 6, 2, 2, 2]",
+input,SN_PLUS_BOOK,"[0, 0, 0, 0, 0, 0, 2, 2, 3, 0, 0, 4, 4, 4, 4]",
+input,NPLUS_BOOK,"[0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 1, 2, 3, 4]",
+input,SN_MINUS_BOOK,"[0, -6, -6, -2, -6, -4, 0, 0, 0, 0, 0, 0, 0, 0, 0]",
+input,NMINUS_BOOK,"[0, 1, 2, 3, 4, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0]",
+expected,k,2,
+expected,h,8,
+expected,UCL = +h,8,
+expected,LCL = −h,-8,
+expected,число сигналов,0,

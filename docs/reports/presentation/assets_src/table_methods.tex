@@ -1,0 +1,23 @@
+\documentclass[border=8pt]{standalone}
+\input{preamble_common}
+\begin{document}
+\color{ink}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}>{\ttfamily}p{2.4cm}p{5.4cm}p{5.4cm}@{}}
+\toprule
+\rmfamily\textbf{Способ} & \textbf{Что считает} & \textbf{Особенность} \\
+\midrule
+classic &
+  книжное правило: $a$ по хвосту $P(Z\ge a)\le \FAR_0/2$, $k$ из целевого сдвига, $h$ под номинал &
+  быстро; перебор ограничен каноническими кандидатами \\
+\addlinespace
+markov &
+  точная марковская цепь: $\ARL=\xi(I-Q)^{-1}\mathbf 1$ &
+  детерминированно, без ошибки; матрица растёт с $h$ и $n$ \\
+\addlinespace
+monte\_carlo &
+  симуляция серий: $\widehat{\ARL}=\frac1m\sum \RL_j$, $\SE=\SDRL/\sqrt m$ &
+  универсален; время $\propto$ длине серии $\times$ числу узлов \\
+\bottomrule
+\end{tabular}
+\end{document}

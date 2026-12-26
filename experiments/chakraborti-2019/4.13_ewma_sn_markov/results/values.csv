@@ -1,0 +1,15 @@
+book,example,check,book_value,got,result
+chakraborti-2019,4.13,λ,0.05,0.05,OK
+chakraborti-2019,4.13,L,2,2,OK
+chakraborti-2019,4.13,UCL,0.32,0.320256,OK
+chakraborti-2019,4.13,LCL,-0.32,-0.320256,OK
+chakraborti-2019,4.13,ν,9,9,OK
+chakraborti-2019,4.13,ARL_IC,25,25,OK
+chakraborti-2019,4.13,SDRL_IC,20,20,OK
+chakraborti-2019,4.13,перцентиль 5%,5,5,OK
+chakraborti-2019,4.13,перцентиль 25%,11,11,OK
+chakraborti-2019,4.13,перцентиль 50%,19,19,OK
+chakraborti-2019,4.13,перцентиль 75%,33,33,OK
+chakraborti-2019,4.13,перцентиль 95%,65,65,OK
+chakraborti-2019,4.13,размер Q,"(9, 9)","(9, 9)",OK
+chakraborti-2019,4.13,поглощение из крайних состояний,"[0.5, 0.5]","[0.5, 0.5]",OK

@@ -1,0 +1,774 @@
+% !TEX program = pdflatex
+% Верификация непараметрических EWMA-карт по знакам (EWMA-SN) и
+% знаковым рангам (EWMA-SR). Первоисточник: Chakraborti & Graham (2019),
+% §4.2.3, стр. 208–218; примеры 4.11–4.15, стр. 240–252.
+% Сборка: pdflatex (T2A + babel russian).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{accent}{RGB}{46,134,171}
+\definecolor{alert}{RGB}{178,34,34}
+\definecolor{third}{RGB}{60,110,71}
+\definecolor{softgray}{RGB}{128,128,128}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  commentstyle=\itshape\color{softgray},
+  keywordstyle=\bfseries,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{softgray},
+  columns=fullflexible,
+  keepspaces=true,
+}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist[itemize]{itemsep=1pt,topsep=2pt}
+\setlist[description]{itemsep=1pt,topsep=2pt}
+\emergencystretch=1.5em
+
+\newcommand{\SN}{\mathrm{SN}}
+\newcommand{\SR}{\mathrm{SR}}
+\newcommand{\EWMA}{\mathrm{EWMA}}
+\newcommand{\ARL}{\mathrm{ARL}}
+\newcommand{\SDRL}{\mathrm{SDRL}}
+\newcommand{\MRL}{\mathrm{MRL}}
+\newcommand{\FAR}{\mathrm{FAR}}
+\newcommand{\Zt}{Z_t}
+\newcommand{\E}{\mathbb{E}}
+
+\pgfplotsset{
+  myaxis/.style={
+    width=0.48\textwidth, height=0.40\textwidth,
+    grid=both, grid style={softgray!25},
+    axis line style={softgray}, tick align=outside,
+    label style={font=\small}, tick label style={font=\small},
+    legend style={font=\footnotesize, draw=softgray!50, fill=white},
+    every axis plot/.append style={line width=1pt},
+  },
+}
+
+\title{\bfseries Непараметрические EWMA-карты по знакам (SN) и знаковым
+рангам (SR):\\ математические основы, программная реализация и верификация}
+\author{}
+\date{2026}
+
+% Координаты графиков генерируются скриптом (не редактировать вручную):
+%   poetry run python experiments/ewma/05_gen_figdata.py \
+%       > docs/reports/ewma_macros.tex
+\input{ewma_macros}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Работа посвящена непараметрическим контрольным картам экспоненциально
+взвешенного скользящего среднего (EWMA) по знаковой статистике
+(EWMA-SN) и статистике знаковых рангов (EWMA-SR) в случае~K (целевое
+значение $\mu_0$ известно). Изложены формулы статистики и границ по
+Chakraborti и Graham (2019, \S4.2.3, стр.~208--218), описана реализация
+в библиотеке \texttt{nonparametric\_charts}: два класса карт и общая
+база, марковская цепь с равномерной сеткой состояний, симуляция
+Монте-Карло, подбор множителя границ $L$ и совместный подбор
+$(\lambda,L)$, OC-кривые. Воспроизведены все числовые примеры книги
+4.11--4.15 (стр.~240--252) и табл.~4.4 (стр.~214): при $\nu=1001$
+марковская $\ARL$ равна $369.49$ и $373.80$ для двух вариантов
+$\lambda=0.05$ и $\lambda=0.10$ соответственно. Зафиксирована опечатка
+в примере~4.14: напечатанные границы $\pm1.94$ не согласуются ни с
+уравнением~4.22, ни с примером~4.15; по уравнению~4.22 правильное
+значение равно $\pm3.51$. Код следует уравнению~4.22, книжная
+арифметика воспроизводится отдельно.
+\end{abstract}
+
+\tableofcontents
+
+% ================================================================== %
+\section*{Сокращения}
+\addcontentsline{toc}{section}{Сокращения}
+% ================================================================== %
+\begin{description}[leftmargin=2.9cm,itemsep=1pt]
+  \item[SN] sign statistic --- знаковая статистика (число наблюдений
+        подгруппы выше цели);
+  \item[SR] signed-rank statistic --- знаково-ранговая статистика
+        Уилкоксона (сумма рангов модулей со знаками отклонений);
+  \item[EWMA] exponentially weighted moving average --- экспоненциально
+        взвешенное скользящее среднее;
+  \item[CL] center line --- центральная линия;
+  \item[UCL, LCL] upper/lower control limit --- верхняя и нижняя
+        контрольные границы;
+  \item[RL] run length --- длина серии (число подгрупп до сигнала);
+  \item[ARL] average run length --- средняя длина серии;
+  \item[SDRL] standard deviation of run length --- СКО длины серии;
+  \item[MRL] median run length --- медианная длина серии;
+  \item[IC, OOC] in-control, out-of-control --- управляемое и
+        неуправляемое состояние процесса;
+  \item[$\mu_0$] целевое (референтное) значение центра процесса;
+  \item[$\lambda$] weighting constant --- вес EWMA ($0<\lambda\le1$);
+  \item[$L$] множитель контрольных границ;
+  \item[$\nu$] число подынтервалов между границами в марковской цепи;
+  \item[MC] марковская цепь (Markov chain);
+  \item[МК] Монте-Карло;
+  \item[Case K] параметры процесса известны (цель задана).
+\end{description}
+
+% ================================================================== %
+\section{Введение}
+\label{sec:intro}
+% ================================================================== %
+
+Карты Шухарта реагируют только на текущую подгруппу и поэтому слабо
+чувствительны к малым устойчивым сдвигам. Карты с памятью --- CUSUM и
+EWMA --- накапливают информацию о прошлых наблюдениях. EWMA проще в
+реализации, чем CUSUM: достаточно одной рекуррентной формулы, а не
+двух односторонних сумм, и не нужно хранить точку старта накопления.
+Плата за это --- несколько меньшая эффективность при очень малых
+сдвигах и более сложный расчёт длины серии: статистика $\Zt$ принимает
+непрерывные значения, поэтому точное распределение $RL$ считают
+марковской цепью с дискретизацией состояния.
+
+В непараметрической постановке распределение процесса неизвестно, но
+предполагается непрерывным (для SR --- ещё и симметричным). Знаковая
+статистика
+\begin{equation}
+  \SN_t=2T_t-n,\qquad T_t=\#\{j:\ X_{tj}>\mu_0\}\sim \mathrm{Bin}(n,0.5)
+  \ \text{в IC}
+  \label{eq:sn}
+\end{equation}
+не требует симметрии, а знаково-ранговая
+\begin{equation}
+  \SR_t=\sum_{j=1}^{n}\operatorname{sign}(X_{tj}-\mu_0)\,R_{tj}
+  =2T_t^{+}-\frac{n(n+1)}{2}
+  \label{eq:sr}
+\end{equation}
+использует не только знаки, но и относительные величины отклонений и
+поэтому мощнее при симметричном распределении. Обе статистики свободны
+от распределения в IC: их нулевые распределения --- биномиальное и
+распределение знаковых рангов Уилкоксона соответственно
+(Chakraborti \& Graham, 2019, \S4.2.1, стр.~189--202).
+
+Работа организована так. Раздел~\ref{sec:method} излагает формулы
+EWMA-SN и EWMA-SR. Раздел~\ref{sec:rl} описывает марковскую цепь и
+симуляцию. Раздел~\ref{sec:impl} --- программную реализацию и API.
+Раздел~\ref{sec:verify} сверяет числовые примеры книги, раздел
+\ref{sec:oc} приводит OC-кривые и подбор параметров, раздел
+\ref{sec:perf} --- производительность. Раздел~\ref{sec:limits}
+фиксирует ограничения.
+
+% ================================================================== %
+\section{Метод}
+\label{sec:method}
+% ================================================================== %
+
+\subsection{EWMA-SN}
+
+EWMA-карта по знакам (Chakraborti \& Graham, 2019, \S4.2.3.1,
+стр.~208--210) наносит статистику
+\begin{equation}
+  \Zt=\lambda\,\SN_t+(1-\lambda)\,\Zt[-1],\qquad \Zt[0]=0,
+  \qquad 0<\lambda\le1 .
+  \label{eq:ewma-sn}
+\end{equation}
+В IC $\E[\SN_t]=0$ и $\operatorname{Var}(\SN_t)=n$, поэтому
+$\E[\Zt]=0$ и
+\begin{equation}
+  \operatorname{Var}(\Zt)
+  =\lambda^2 n\sum_{j=0}^{t-1}(1-\lambda)^{2j}
+  =\frac{\lambda n}{2-\lambda}\left[1-(1-\lambda)^{2t}\right].
+  \label{eq:var-sn}
+\end{equation}
+Отсюда точные границы на шаге $t$
+\begin{equation}
+  \mathrm{UCL}_t=L\sqrt{\frac{\lambda n}{2-\lambda}
+  \left[1-(1-\lambda)^{2t}\right]},\qquad
+  \mathrm{LCL}_t=-\mathrm{UCL}_t,\qquad \mathrm{CL}=0,
+  \label{eq:exact-sn}
+\end{equation}
+а при $t\to\infty$ --- стационарные
+\begin{equation}
+  \mathrm{UCL}=L\sqrt{\frac{\lambda n}{2-\lambda}},\qquad
+  \mathrm{LCL}=-\mathrm{UCL}.
+  \label{eq:steady-sn}
+\end{equation}
+Для индивидуальных измерений ($n=1$) формулы совпадают с
+(4.14)--(4.15) книги; для подгрупп --- с (4.16)--(4.17). Карта
+сигнализирует при первом $t$, для которого $\Zt\ge\mathrm{UCL}_t$ или
+$\Zt\le\mathrm{LCL}_t$.
+
+Односторонние версии (стр.~209):
+\begin{equation}
+  \Zt^{+}=\max\{0,\ \lambda\SN_t+(1-\lambda)\Zt[-1]^{+}\},\qquad
+  \Zt^{-}=\min\{0,\ \lambda\SN_t+(1-\lambda)\Zt[-1]^{-}\},
+  \label{eq:one-sided-sn}
+\end{equation}
+с $Z_0^{+}=Z_0^{-}=0$; сигнал --- $\Zt^{+}\ge\mathrm{UCL}$ или
+$\Zt^{-}\le-\mathrm{UCL}$ соответственно. Книга отмечает, что граница
+односторонней карты, вообще говоря, отличается от двусторонней при том
+же $L$; в реализации $L$ для односторонней карты подбирается отдельно
+функцией \texttt{design\_L(sided='upper')}.
+
+\subsection{EWMA-SR}
+
+EWMA-карта по знаковым рангам (\S4.2.3.4, стр.~214--216) использует
+\begin{equation}
+  \Zt=\lambda\,\SR_t+(1-\lambda)\Zt[-1],\qquad \Zt[0]=0 .
+  \label{eq:ewma-sr}
+\end{equation}
+В IC (без связок)
+\begin{equation}
+  \operatorname{Var}(\SR_t)
+  =4\operatorname{Var}(T_t^{+})
+  =4\cdot\frac{n(n+1)(2n+1)}{24}
+  =\frac{n(n+1)(2n+1)}{6}
+  \equiv\sigma_{\SR}^{2},
+  \label{eq:var-sr}
+\end{equation}
+поэтому точные и стационарные границы имеют вид
+\begin{equation}
+  \mathrm{UCL}_t=L\,\sigma_{\SR}\sqrt{\frac{\lambda}{2-\lambda}
+  \left[1-(1-\lambda)^{2t}\right]},\qquad
+  \mathrm{UCL}=L\,\sigma_{\SR}\sqrt{\frac{\lambda}{2-\lambda}},
+  \label{eq:limits-sr}
+\end{equation}
+$\mathrm{LCL}_t=-\mathrm{UCL}_t$, $\mathrm{CL}=0$
+(уравнения 4.21--4.22 книги). Требуется симметрия распределения
+относительно $\mu_0$; при связках (наблюдениях, равных $\mu_0$)
+знаково-ранговая статистика требует отдельной обработки и в книге
+подробно не рассматривается.
+
+\subsection{Свойства и выбор параметров}
+
+При $\lambda=1$ EWMA вырождается в карту Шухарта по той же статистике;
+при $\lambda\to0$ память растёт и карта лучше обнаруживает малые сдвиги,
+но медленнее реагирует на большие. Книга (§3.2.3, стр.~67--72)
+рекомендует выбирать $\lambda$ по ожидаемому сдвигу, а затем $L$ ---
+под желаемую $\ARL_{IC}$ (обычно 370 или 500). В реализации это
+разделено: \texttt{design\_L(target\_arl)} подбирает $L$ при
+фиксированном $\lambda$, а \texttt{design\_lambda\_L(target\_arl, delta)}
+перебирает сетку $\lambda$ и выбирает вариант с минимальной
+$\ARL_{OOC}$ при ограничении на $\ARL_{IC}$.
+
+Важное свойство дискретной статистики: при больших $\lambda$ и слишком
+широких границах сигнал может стать \emph{недостижимым}. Например, для
+$\SN_t\in\{-1,+1\}$ и $\lambda=0.5$ имеем $|\Zt|\le1$ при всех $t$;
+если $\mathrm{UCL}=L\sqrt{\lambda/(2-\lambda)}>1$, то есть
+$L>\sqrt{3}\approx1.732$, карта не сигнализирует никогда. Реализация
+обнаруживает такую ситуацию и возвращает бесконечную $\ARL$ в
+процедуре подбора, а при прямом расчёте распределения --- понятную
+ошибку.
+
+% ================================================================== %
+\section{Распределение длины серии}
+\label{sec:rl}
+% ================================================================== %
+
+\subsection{Марковская цепь}
+
+Интервал $[\mathrm{LCL},\mathrm{UCL}]$ делится на $\nu=2s+1$
+подынтервалов равной ширины
+\begin{equation}
+  w=\frac{\mathrm{UCL}-\mathrm{LCL}}{\nu},\qquad
+  \tau=\frac{w}{2}.
+  \label{eq:grid}
+\end{equation}
+Состояния цепи --- середины подынтервалов
+\begin{equation}
+  S_j=\mathrm{LCL}+\left(j+\tfrac12\right)w,\qquad j=0,\dots,\nu-1,
+  \label{eq:states}
+\end{equation}
+плюс поглощающее состояние «сигнал». Пример книги: $\nu=9$, $s=4$,
+состояния $S_{-4},\dots,S_4$ (рис.~4.19 и 4.21, стр.~246 и~251).
+
+Переходные вероятности (уравнение~4.18, стр.~210)
+\begin{equation}
+  p_{ij}=\Pr\left(S_j-\tau<Z_k\le S_j+\tau\mid Z_{k-1}=S_i\right),
+  \label{eq:transition}
+\end{equation}
+где для EWMA-SN $Z_k=\lambda\SN_k+(1-\lambda)S_i$, а $\SN_k=2T_k-n$.
+Подставляя биномиальное распределение $T_k$, получаем уравнение~4.19
+(стр.~211). Для EWMA-SR аналогично используется распределение
+$T_k^{+}$ (уравнение~4.24, стр.~217). В реализации переходы считаются
+векторно: для каждого состояния $S_i$ и каждого значения статистики
+подгруппы вычисляется $Z_k$, определяется номер подынтервала и
+вероятность добавляется в матрицу $Q$. Верхняя граница последнего
+подынтервала открыта, чтобы точка $Z_k=\mathrm{UCL}$ попадала в
+поглощение (сигнал определяется как $\Zt\ge\mathrm{UCL}$); нижняя
+граница обрабатывается симметрично. Сумма строки $Q$ --- вероятность
+остаться в IC, остаток уходит в поглощение.
+
+Характеристики $RL$ выражаются через фундаментальную матрицу
+\begin{equation}
+  N=(I-Q)^{-1},\qquad
+  \ARL=\xi^{\top}N\mathbf{1},\qquad
+  \SDRL=\sqrt{\xi^{\top}(2N-I)N\mathbf{1}-\ARL^{2}},
+  \label{eq:arl}
+\end{equation}
+где $\xi$ --- распределение начального состояния
+(уравнения~3.22--3.24, стр.~112). Начальное состояние $\Zt[0]=0$
+ставится первым в упорядочении состояний; для нечётного $\nu$ оно
+совпадает с серединой центрального подынтервала. Перцентили и PMF
+получаются последовательным умножением начального вектора на $Q$;
+хвост усекается по заданному уровню.
+
+\subsection{Симуляция}
+
+Алгоритм Монте-Карло (\S4.2.3.3.2, стр.~212--213) повторяет
+следующие шаги 100\,000 раз: генерируется подгруппа, вычисляется
+$\SN_t$ или $\SR_t$, обновляется $\Zt$, проверяются стационарные
+границы; номер первого выхода за границы --- наблюдение $RL$. В
+реализации розыгрыш векторизован по всем сериям сразу, что даёт
+приемлемое время при 100\,000 повторов. Симуляция используется как
+независимая проверка марковской цепи, а не как основной движок.
+
+\subsection{Точность дискретизации}
+
+Книга (Note~4.3, стр.~213--214) указывает, что $\nu\approx100$ обычно
+достаточно, а $\nu\ge501$ даёт расхождение с симуляцией в пределах
+нескольких процентов. Таблица~\ref{tab:nu} воспроизводит фрагмент
+табл.~4.4 для двух вариантов: наши значения при $\nu=101$, $501$ и
+$1001$ совпадают с книжными до второго знака.
+
+\begin{table}[htbp]
+\centering
+\caption{$\ARL_{IC}$ марковской цепи при разных $\nu$ (табл.~4.4,
+стр.~214). В скобках --- отклонение от симуляции книги.}
+\label{tab:nu}
+\begin{tabular}{rrrr}
+\toprule
+ & \multicolumn{2}{c}{$\lambda=0.05$, $L=2.472$}
+ & $\lambda=0.10$, $L=2.588$\\
+\cmidrule(lr){2-3}
+$\nu$ & $\ARL$ & откл., \% & $\ARL$\\
+\midrule
+51  & 439.07 & 18.62 & 384.92\\
+101 & 396.12 & 7.02  & 357.42\\
+251 & 368.50 & 0.45  & 354.17\\
+501 & 377.47 & 1.98  & 377.33\\
+1001& 369.49 & 0.18  & 373.80\\
+\midrule
+\multicolumn{4}{l}{100\,000 симуляций книги: $370.15$ и $369.91$}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis,
+  xlabel={$\nu$}, ylabel={$\ARL_{IC}$}, xmode=log,
+  title={$\lambda=0.05$, $L=2.472$},
+  legend pos=north east]
+  \addplot[accent, mark=*, mark size=2pt] coordinates {\ewmaNuLow};
+  \addlegendentry{марковская цепь}
+  \addplot[softgray, dashed, domain=21:501, samples=2] {370.15};
+  \addlegendentry{симуляция книги}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[myaxis,
+  xlabel={$\nu$}, ylabel={$\ARL_{IC}$}, xmode=log,
+  title={$\lambda=0.10$, $L=2.588$},
+  legend pos=north east]
+  \addplot[accent, mark=*, mark size=2pt] coordinates {\ewmaNuMid};
+  \addlegendentry{марковская цепь}
+  \addplot[softgray, dashed, domain=21:501, samples=2] {369.91};
+  \addlegendentry{симуляция книги}
+\end{axis}
+\end{tikzpicture}
+\caption{Сходимость марковской цепи EWMA-SN по числу подынтервалов
+$\nu$ (данные: \texttt{experiments/ewma/02\_markov\_vs\_simulation.py}).}
+\label{fig:nu}
+\end{figure}
+
+% ================================================================== %
+\section{Программная реализация}
+\label{sec:impl}
+% ================================================================== %
+
+\subsection{Классы карт}
+
+В библиотеке \texttt{nonparametric\_charts} добавлены три класса
+(файл \path{src/nonparametric_charts/charts/ewma_chart.py}):
+\begin{description}
+  \item[\texttt{EwmaChart}] общая база: валидация $\lambda$, $L$,
+        \texttt{limits}, \texttt{sided}; расчёт $\Zt$; точные и
+        стационарные границы; поиск сигналов; график; сводка;
+        обёртки над RL и подбором.
+  \item[\texttt{EwmaSignChart}] $\SN_t$ и $\sigma_{\SN}=\sqrt{n}$.
+  \item[\texttt{EwmaSignedRankChart}] $\SR_t$ и
+        $\sigma_{\SR}=\sqrt{n(n+1)(2n+1)/6}$; требует $n\ge2$.
+\end{description}
+Параметры конструктора: \texttt{data}, \texttt{sample\_size},
+\texttt{target\_value}, \texttt{lam}, \texttt{L},
+\texttt{limits='steady'|'exact'}, \texttt{sided='two'|'upper'|'lower'}.
+Если \texttt{target\_value} не задан, берётся медиана всех наблюдений.
+Ключи \texttt{control\_limits}: \texttt{CL}, \texttt{UCL}, \texttt{LCL},
+массивы \texttt{UCL\_t}/\texttt{LCL\_t}, \texttt{lam}, \texttt{L},
+\texttt{sigma}, \texttt{target\_value}, \texttt{n}, \texttt{limits},
+\texttt{sided}.
+
+\begin{lstlisting}[language=Python,caption={Построение EWMA-SN по
+индивидуальным данным (пример~4.11).},label={lst:api}]
+from nonparametric_charts import EwmaSignChart
+
+chart = EwmaSignChart(
+    data, sample_size=1, target_value=10.0,
+    lam=0.10, L=2.820,
+)
+limits = chart.calculate_limits()   # UCL = 0.647, LCL = -0.647
+chart.plot(save_path="ewma_sn.png")
+summary = chart.get_summary()
+\end{lstlisting}
+
+\subsection{Длина серии и подбор}
+
+Модуль \texttt{utils/run\_length.py} дополнен функциями
+\texttt{ewma\_run\_length}, \texttt{ewma\_sign\_run\_length},
+\texttt{ewma\_signed\_rank\_run\_length},
+\texttt{simulate\_ewma\_run\_length} и классами
+\texttt{EwmaRunLengthResult}. Последний хранит $\ARL$, $\SDRL$, $\MRL$,
+перцентили, PMF/CDF, состояния, матрицу $Q$, а также $\lambda$,
+$\mathrm{UCL}$, $\mathrm{LCL}$, $\nu$ и метаданные. Модуль
+\texttt{utils/run\_length\_design.py} содержит
+\texttt{ewma\_arl} (быстрый $\ARL$ без PMF),
+\texttt{design\_ewma\_L}, \texttt{design\_ewma\_lambda\_L} и
+\texttt{ewma\_oc\_curve}. Подбор $L$ --- бисекция по монотонной
+$\ARL(L)$; недостижимая $\ARL$ трактуется как $+\infty$, что позволяет
+корректно работать вблизи границы возможностей дискретной статистики.
+
+\subsection{Тесты и примеры}
+
+Инварианты API проверяют \texttt{tests/test\_ewma\_charts.py}:
+рекурсия $\Zt$, точные и стационарные границы, правило сигнала,
+односторонние ветви, подбор $L$, OC-кривая, валидация. Движок RL
+проверяет \texttt{tests/test\_ewma\_run\_length.py}: примеры~4.13 и
+4.15, матрица переходов, суммы строк, симметрия, согласие с
+симуляцией, сходимость по $\nu$ (медленный тест). Численные примеры
+книги вынесены в \texttt{examples/example\_4\_11\ldots4\_15}; они
+запускаются командой \texttt{npc examples} и печатают \texttt{OK/FAIL}
+для каждого книжного числа.
+
+% ================================================================== %
+\section{Верификация по примерам книги}
+\label{sec:verify}
+% ================================================================== %
+
+\subsection{Примеры 4.11 и 4.12: карты по данным}
+
+В примере~4.11 (стр.~240--243) используются 30 индивидуальных
+наблюдений, первые 20 из $N(10,1)$, последние 10 из $N(11,1)$, с
+$\mu_0=10$, $\lambda=0.10$, $L=2.820$. Стационарные границы равны
+$\pm0.647$; все $\Zt$ остаются внутри, хотя $Z_{30}=0.628$ близко к
+$\mathrm{UCL}$. В примере~4.12 (стр.~243--245) --- 15 подгрупп
+$n=10$, $\mu_0=0$, $\lambda=0.05$, $L=2.612$; границы $\pm1.323$,
+$Z_{15}=0.396$, сигналов нет. Оба примера воспроизводятся точно:
+совпадают $\SN_t$, $\Zt$ (до третьего знака, как в книге), границы и
+отсутствие сигналов.
+
+\begin{table}[htbp]
+\centering
+\caption{Проверка примеров 4.11, 4.12 и 4.14: книжные и полученные
+значения.}
+\label{tab:examples}
+\begin{tabular}{lrrrrr}
+\toprule
+Пример & $n$ & $\lambda$ & $L$ & $\mathrm{UCL}$ книги & $\mathrm{UCL}$ кода\\
+\midrule
+4.11 & 1  & 0.10 & 2.820 & 0.647 & 0.6470\\
+4.12 & 10 & 0.05 & 2.612 & 1.323 & 1.3226\\
+4.14 & 4  & 0.15 & 2.25  & 1.94$^{*}$ & 3.5092\\
+\bottomrule
+\multicolumn{6}{l}{\footnotesize $^{*}$ Опечатка книги; по уравнению~4.22
+должно быть $3.51$ (см.~\S\ref{sec:erratum}).}\\
+\end{tabular}
+\end{table}
+
+\subsection{Пример 4.13: распределение длины серии}
+
+Пример~4.13 (стр.~245--248): $n=1$, $\lambda=0.05$, $L=2$,
+$\nu=9$. Границы $\pm0.320$; марковская цепь даёт
+\begin{equation}
+  \ARL_{IC}=\ewmaArlExample,\qquad
+  \SDRL_{IC}=\ewmaSdrlExample,\qquad
+  \MRL_{IC}=\ewmaMrlExample,
+\end{equation}
+перцентили $5/25/50/75/95$ равны
+$\ewmaPctFive$, $\ewmaPctTwentyFive$, $\ewmaPctFifty$,
+$\ewmaPctSeventyFive$, $\ewmaPctNinetyFive$ --- в точности книжные значения
+(стр.~248). Матрица $Q$ имеет размер $9\times9$; из крайних состояний
+вероятность поглощения равна $1/2$, из остальных --- нулю, как на
+рис.~4.19. Этот пример --- самый сильный тест дискретизации: при
+неверном выборе границ подынтервалов или стартового состояния
+$\ARL$ сразу отличается от 25.
+
+\subsection{Пример 4.15: матрица переходов}
+
+Пример~4.15 (стр.~251--252): $n=6$, $\lambda=0.1$, $L=3$, $\nu=9$,
+$\mathrm{UCL}=6.565$. Книга приводит матрицу
+$M=(1/64)\cdot[\text{целые числа}]$. Наша матрица $Q$ после
+упорядочения состояний от $-4$ до $4$ совпадает с книжной поэлементно;
+вероятности поглощения из крайних состояний равны $5/64$, из
+остальных --- нулю. Это проверяется в
+\texttt{examples/example\_4\_15\_ewma\_sr\_markov.py} и в тестах.
+
+\begin{table}[htbp]
+\centering
+\caption{Матрица $64Q$ примера~4.15 (строки --- состояния $-4,\dots,4$).}
+\label{tab:matrix}
+\scriptsize
+$\begin{array}{rrrrrrrrr}
+32&24&3&0&0&0&0&0&0\\
+7&30&25&2&0&0&0&0&0\\
+0&10&32&20&2&0&0&0&0\\
+0&0&14&32&17&1&0&0&0\\
+0&0&0&14&36&14&0&0&0\\
+0&0&0&1&17&32&14&0&0\\
+0&0&0&0&2&20&32&10&0\\
+0&0&0&0&0&2&25&30&7\\
+0&0&0&0&0&0&3&24&32
+\end{array}$
+\end{table}
+
+\subsection{Опечатка в примере 4.14}
+\label{sec:erratum}
+
+В примере~4.14 (стр.~249--250) для $n=4$, $\lambda=0.15$, $L=2.25$
+напечатано
+\begin{equation}
+\begin{split}
+  \mathrm{LCL}&=-2.25\sqrt{\frac{4(4+1)(2\times5+1)}{24}}
+  \sqrt{\frac{0.15}{2-0.15}}\\
+  &=-1.94 .
+\end{split}
+  \label{eq:book-erratum}
+\end{equation}
+Это выражение содержит две ошибки:
+\begin{itemize}
+  \item по уравнению~4.22
+        $\sigma_{\SR}=\sqrt{n(n+1)(2n+1)/6}$, а не
+        $\sqrt{n(n+1)(2n+1)/24}$: множитель $4$ уже учтён при
+        переходе от $T^{+}$ к $\SR$;
+  \item при $n=4$ множитель $2n+1$ равен $9$, а не $11$.
+\end{itemize}
+Правильный расчёт:
+\begin{equation}
+  \sigma_{\SR}=\sqrt{\frac{4\cdot5\cdot9}{6}}=\sqrt{30},\qquad
+  \mathrm{UCL}=2.25\sqrt{30}\sqrt{\frac{0.15}{1.85}}=3.51 .
+  \label{eq:correct-limit}
+\end{equation}
+Что это именно опечатка, а не иная формула, подтверждает пример~4.15:
+при $n=6$ уравнение~4.22 даёт
+$\sigma_{\SR}=\sqrt{6\cdot7\cdot13/6}=\sqrt{91}$ и
+$\mathrm{UCL}=3\sqrt{91}\sqrt{0.1/1.9}=6.565$, что в точности совпадает
+с книгой и с матрицей переходов. Поэтому код использует
+уравнение~4.22, а пример~4.14 отдельно воспроизводит книжную
+арифметику ($1.94$) и исправленное значение ($3.51$); статистики
+$\SR_t$ и $\Zt$ при этом совпадают с табл.~4.17, а сигналов нет ни при
+одной из границ, так как $\max|\Zt|=1.803$.
+
+% ================================================================== %
+\section{OC-кривые и выбор $(\lambda,L)$}
+\label{sec:oc}
+% ================================================================== %
+
+На рис.~\ref{fig:oc} приведены OC-кривые $\ARL(\delta)$ для EWMA-SN
+($n=1$, $\lambda=0.10$, $L=2.667$) и EWMA-SR ($n=10$,
+$\lambda=0.10$, $L=2.794$) при трёх распределениях. В IC все кривые
+совпадают (знаковая и знаково-ранговая статистики свободны от
+распределения); при сдвиге раньше срабатывает карта на более «тяжёлых»
+распределениях (Laplace, $t$), потому что знаковая статистика считает
+только знаки и не зависит от величины хвоста, а знаково-ранговая
+использует ранги и чувствительна к форме. Различия между
+распределениями для SR меньше, чем для SN, --- это ожидаемое свойство
+ранговых процедур.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis,
+  xlabel={$\delta$}, ylabel={$\ARL(\delta)$}, ymode=log,
+  title={EWMA-SN, $n=1$, $\lambda=0.10$, $L=2.667$},
+  legend pos=north east]
+  \addplot[accent, mark=*, mark size=1.5pt] coordinates {\ocSNNormal};
+  \addlegendentry{normal}
+  \addplot[third, mark=square*, mark size=1.5pt] coordinates {\ocSNT};
+  \addlegendentry{$t$}
+  \addplot[alert, mark=triangle*, mark size=1.8pt] coordinates {\ocSNLaplace};
+  \addlegendentry{Laplace}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[myaxis,
+  xlabel={$\delta$}, ylabel={$\ARL(\delta)$}, ymode=log,
+  title={EWMA-SR, $n=10$, $\lambda=0.10$, $L=2.794$},
+  legend pos=north east]
+  \addplot[accent, mark=*, mark size=1.5pt] coordinates {\ocSRNormal};
+  \addlegendentry{normal}
+  \addplot[third, mark=square*, mark size=1.5pt] coordinates {\ocSRT};
+  \addlegendentry{$t$}
+  \addplot[alert, mark=triangle*, mark size=1.8pt] coordinates {\ocSRLaplace};
+  \addlegendentry{Laplace}
+\end{axis}
+\end{tikzpicture}
+\caption{OC-кривые EWMA-SN и EWMA-SR (данные:
+\texttt{experiments/ewma/01\_oc\_curves.py}; $\nu=201$). В IC
+$\ARL\approx469$ для SN и $505$ для SR из-за дискретизации при
+$\nu=201$; номинал $L$ подобран при $\nu=1001$.}
+\label{fig:oc}
+\end{figure}
+
+Совместный подбор $(\lambda,L)$ по сетке $\lambda$ даёт для EWMA-SN
+($n=1$, $\ARL_{IC}=500$, сдвиги $\delta=0.5,1,1.5$) оптимум
+$\lambda=\ewmaDesignSnLambda$, $L=\ewmaDesignSnL$,
+$\ARL_{IC}=\ewmaDesignSnArlIC$, среднее
+$\ARL_{OOC}=\ewmaDesignSnArlOOC$. Для EWMA-SR ($n=10$, $\delta=1$)
+оптимум --- $\lambda=\ewmaDesignSrLambda$,
+$L=\ewmaDesignSrL$, $\ARL_{IC}=\ewmaDesignSrArlIC$,
+$\ARL_{OOC}=\ewmaDesignSrArlOOC$. Малое $\lambda$ выигрывает при малых
+сдвигах, но при $\lambda\to0$ карта теряет чувствительность к большим
+сдвигам; сетка и целевой сдвиг задаются пользователем, поэтому
+результат --- не «универсальный оптимум», а воспроизводимая инженерная
+процедура.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis,
+  xlabel={$\lambda$}, ylabel={$\ARL_{OOC}$}, ymode=log,
+  title={EWMA-SN, $n=1$}]
+  \addplot[accent, mark=*, mark size=2pt] coordinates {\ewmaLambdaSN};
+  \addlegendentry{$\ARL_{OOC}$}
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[myaxis,
+  xlabel={$\lambda$}, ylabel={$\ARL_{OOC}$}, ymode=log,
+  title={EWMA-SR, $n=10$}]
+  \addplot[accent, mark=*, mark size=2pt] coordinates {\ewmaLambdaSR};
+  \addlegendentry{$\ARL_{OOC}$}
+\end{axis}
+\end{tikzpicture}
+\caption{$\ARL_{OOC}$ после подбора $L$ под $\ARL_{IC}=500$ для каждого
+$\lambda$ (данные: \texttt{experiments/ewma/03\_design\_lambda\_L.py}).}
+\label{fig:lambda}
+\end{figure}
+
+% ================================================================== %
+\section{Производительность}
+\label{sec:perf}
+% ================================================================== %
+
+Полный расчёт RL состоит из трёх фаз: построение матрицы $Q$,
+решение системы $(I-Q)^{-1}$ и развёртка PMF до заданного усечения.
+Стоимость определяется главным образом $\nu$: матрица имеет размер
+$\nu\times\nu$, решение --- $O(\nu^{3})$ в общем случае, но для
+разреженной почти ленточной $Q$ библиотека использует плотное решение,
+и на практике при $\nu=1001$ расчёт занимает доли секунды
+(рис.~\ref{fig:perf}). Для подбора $L$ используется быстрый
+\texttt{ewma\_arl}, который не строит PMF и потому в десятки раз
+дешевле полного распределения.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[myaxis,
+  xlabel={$\nu$}, ylabel={время, с}, xmode=log, ymode=log,
+  title={Стоимость расчёта RL}]
+  \addplot[accent, mark=*, mark size=2pt]
+    coordinates {(21,0.0020) (51,0.0026) (101,0.0034)
+                 (251,0.0091) (501,0.0340) (1001,0.2733)};
+  \addlegendentry{SN, $n=1$}
+  \addplot[third, mark=square*, mark size=2pt]
+    coordinates {(21,0.0018) (51,0.0023) (101,0.0046) (251,0.0121)};
+  \addlegendentry{SR, $n=10$}
+\end{axis}
+\end{tikzpicture}
+\caption{Время полного расчёта RL EWMA (PMF усечена по медиане;
+данные: \texttt{experiments/ewma/04\_performance.py}).}
+\label{fig:perf}
+\end{figure}
+
+% ================================================================== %
+\section{Ограничения}
+\label{sec:limits}
+% ================================================================== %
+
+\begin{enumerate}
+  \item Рассмотрен только случай~K (известная $\mu_0$). Случай~U
+        (оценка $\mu_0$ по фазе~I, условное и безусловное
+        распределения $RL$) в книге занимает \S4.4.3, стр.~287--293;
+        он требует отдельной инфраструктуры для exceedance- и
+        rank-статистик и в эту работу не входит.
+  \item RL считается по стационарным границам. Точные границы
+        $\mathrm{UCL}_t$ зависят от $t$, поэтому время-неоднородная
+        марковская цепь дала бы другое (обычно чуть более короткое)
+        распределение; книга также использует стационарные границы в
+        MC и симуляции (Note~4.3).
+  \item Правила серий (runs rules) для EWMA в книге не выводятся и
+        названы направлением дальнейших исследований
+        (\S4.2.3.2, стр.~210; \S4.2.3.5, стр.~216); в реализации их
+        нет.
+  \item Односторонние границы: книга не приводит отдельной формулы
+        для $L$; реализация поддерживает одностороннюю карту и
+        отдельный подбор $L$, но номинальная $\ARL_{IC}$ при том же
+        $L$ отличается от двусторонней.
+  \item Связки (наблюдения, равные $\mu_0$) для SR обрабатываются
+        так же, как в остальной библиотеке; при большом числе связок
+        нулевое распределение знаковых рангов требует отдельной
+        таблицы, и книжная формула $\sigma_{\SR}$ может быть
+        неприменима.
+  \item Оптимизация $(\lambda,L)$ --- по сетке $\lambda$ и по
+        среднему $\ARL_{OOC}$ на заданных сдвигах; это не глобальный
+        оптимум и не байесовская процедура.
+\end{enumerate}
+
+% ================================================================== %
+\section{Заключение}
+% ================================================================== %
+
+Реализованы EWMA-карты по знакам и знаковым рангам для случая~K:
+формулы статистики и границ, точный марковский расчёт распределения
+длины серии, симуляция, подбор $L$ и $(\lambda,L)$, OC-кривые,
+визуализация, тесты и примеры книги. Все числовые примеры 4.11--4.15
+воспроизведены; фрагмент табл.~4.4 совпадает с книгой при
+$\nu=101,501,1001$. Обнаружена и документирована опечатка в примере
+4.14. Код не подгоняется под книжные значения: там, где книга
+противоречит своему же уравнению~4.22, реализация следует уравнению,
+а расхождение объяснено и проверено на независимом примере~4.15.
+
+% ================================================================== %
+\begin{thebibliography}{9}
+\bibitem{chakraborti2019}
+Chakraborti, S., Graham, M.~A. (2019).
+\textit{Nonparametric Statistical Process Control}. Wiley.
+\bibitem{amin1991}
+Amin, R.~W., Searcy, A.~J. (1991). A nonparametric exponentially
+weighted moving average control scheme. \textit{Communications in
+Statistics --- Simulation and Computation}, 20(4), 1049--1072.
+\bibitem{yu2007}
+Yu, Y. (2007). \textit{Nonparametric EWMA Control Charts}. PhD thesis,
+University of Alabama.
+\bibitem{graham2010}
+Graham, M.~A., Chakraborti, S., Human, S.~W. (2010). A nonparametric
+EWMA control chart based on the sign statistic.
+\textit{Communications in Statistics --- Simulation and Computation},
+39(8), 1597--1616.
+\end{thebibliography}
+
+\end{document}

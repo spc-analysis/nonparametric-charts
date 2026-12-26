@@ -1,0 +1,9 @@
+category,name,value,unit
+input,ALPHA_L,0.0015,
+input,ALPHA_U,0.0005,
+expected,α_L,0.0015,
+expected,α_U,0.0005,
+expected,FAR = α_L + α_U,0.002,
+expected,z_{0.0015} (нижняя граница),2.97,
+expected,z_{0.0005} (верхняя граница),3.29,
+expected,FAR (расчёт по нормальному распределению),0.002,

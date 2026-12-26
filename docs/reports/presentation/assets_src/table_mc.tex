@@ -1,0 +1,17 @@
+\documentclass[border=8pt]{standalone}
+\input{preamble_common}
+\input{optimization_mc_macros.tex}
+\begin{document}
+\color{ink}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Карта (Монте-Карло)} & \textbf{перебор} & \textbf{бисекция} \\
+\midrule
+CUSUM-$\SN$ & \SnsMcScanEvals{} / \SnsMcScanSec & \SnsMcBisEvals{} / \SnsMcBisSec \\
+CUSUM-$\SR$ & \SrsMcScanEvals{} / \SrsMcScanSec & \SrsMcBisEvals{} / \SrsMcBisSec \\
+EWMA-$\SN$  & \EwsMcScanEvals{} / \EwsMcScanSec & \EwsMcBisEvals{} / \EwsMcBisSec \\
+EWMA-$\SR$  & \EwrMcScanEvals{} / \EwrMcScanSec & \EwrMcBisEvals{} / \EwrMcBisSec \\
+\bottomrule
+\end{tabular}
+\end{document}

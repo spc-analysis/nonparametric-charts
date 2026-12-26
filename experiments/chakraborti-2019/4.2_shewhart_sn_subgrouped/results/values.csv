@@ -1,0 +1,9 @@
+book,example,check,book_value,got,result
+chakraborti-2019,4.2,LCL,-10,-10,OK
+chakraborti-2019,4.2,CL,0,0,OK
+chakraborti-2019,4.2,UCL,10,10,OK
+chakraborti-2019,4.2,a,10,10,OK
+chakraborti-2019,4.2,FAR (точное 2/1024),0.00195312,0.00195312,OK
+chakraborti-2019,4.2,ARL_IC,512,512,OK
+chakraborti-2019,4.2,SN_i,"[0, -8, -2, 2, -6, 0, 4, 2, 3, -2, 0, 6, 2, 2, 2]","[0, -8, -2, 2, -6, 0, 4, 2, 3, -2, 0, 6, 2, 2, 2]",OK
+chakraborti-2019,4.2,число нарушений,0,0,OK

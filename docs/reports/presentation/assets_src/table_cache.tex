@@ -1,0 +1,15 @@
+\documentclass[border=8pt]{standalone}
+\input{preamble_common}
+\input{optimization_mc_macros.tex}
+\begin{document}
+\color{ink}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Карта} & \textbf{попаданий} & \textbf{общий кэш} & \textbf{сброс} & \textbf{ускорение} \\
+\midrule
+CUSUM-$\SN$ & \SnsCacheHits{} из \SnsCacheTotal & \SnsCacheShared & \SnsCacheCleared & $\SnsCacheSpeedup\times$ \\
+CUSUM-$\SR$ & \SrsCacheHits{} из \SrsCacheTotal & \SrsCacheShared & \SrsCacheCleared & $\SrsCacheSpeedup\times$ \\
+\bottomrule
+\end{tabular}
+\end{document}

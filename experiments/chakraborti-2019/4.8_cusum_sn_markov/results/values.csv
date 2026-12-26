@@ -1,0 +1,14 @@
+book,example,check,book_value,got,result
+chakraborti-2019,4.8,непоглощающие состояния,"[0, 2]","[0, 2]",OK
+chakraborti-2019,4.8,h (поглощающее состояние),4,4,OK
+chakraborti-2019,4.8,число непоглощающих состояний,2,2,OK
+chakraborti-2019,4.8,Q[0][0],0.8125,0.8125,OK
+chakraborti-2019,4.8,Q[0][1],0.15625,0.15625,OK
+chakraborti-2019,4.8,Q[1][0],0.5,0.5,OK
+chakraborti-2019,4.8,Q[1][1],0.3125,0.3125,OK
+chakraborti-2019,4.8,P(сигнал за шаг | состояние 0),0.03125,0.03125,OK
+chakraborti-2019,4.8,P(сигнал за шаг | состояние 2),0.1875,0.1875,OK
+chakraborti-2019,4.8,ARL_IC,16.62,16.6154,OK
+chakraborti-2019,4.8,SDRL_IC,15.51,15.5087,OK
+chakraborti-2019,4.8,MRL_IC,12,12,OK
+chakraborti-2019,4.8,перцентили 5/25/50/75/95,"[2, 6, 12, 23, 48]","[2, 6, 12, 23, 48]",OK

@@ -1,0 +1,10 @@
+book,example,check,book_value,got,result
+chakraborti-2019,4.4,LCL,-10,-10,OK
+chakraborti-2019,4.4,CL,0,0,OK
+chakraborti-2019,4.4,UCL,10,10,OK
+chakraborti-2019,4.4,a,10,10,OK
+chakraborti-2019,4.4,SR_max = n(n+1)/2,10,10,OK
+chakraborti-2019,4.4,FAR (точное 0.125),0.125,0.125,OK
+chakraborti-2019,4.4,ARL_IC,8,8,OK
+chakraborti-2019,4.4,SR_i,"[2, -10, 10, -8, -2, 2, 10, -2, -8, -8, 10, 6, -8, 4, -2, 0, 2, 10, -6, -2]","[2.0, -10.0, 10.0, -8.0, -2.0, 2.0, 10.0, -2.0, -8.0, -8.0, 10.0, 6.0, -8.0, 4.0, -2.0, 0.0, 2.0, 10.0, -6.0, -2.0]",OK
+chakraborti-2019,4.4,подгруппы-нарушения,"[2, 3, 7, 11, 18]","[2, 3, 7, 11, 18]",OK

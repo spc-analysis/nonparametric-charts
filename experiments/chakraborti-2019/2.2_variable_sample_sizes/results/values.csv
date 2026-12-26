@@ -1,0 +1,35 @@
+book,example,check,book_value,got,result
+chakraborti-2019,2.2,сумма объёмов,65,65,OK
+chakraborti-2019,2.2,n̄ = 65/15,4.33,4.33333,OK
+chakraborti-2019,2.2,LCL при округлённом n̄ = 4,2,2,OK
+chakraborti-2019,2.2,UCL при округлённом n̄ = 4,8,8,OK
+chakraborti-2019,2.2,LCL при точном n̄,2.118,2.118,OK
+chakraborti-2019,2.2,UCL при точном n̄,7.882,7.882,OK
+chakraborti-2019,2.2,сигналы при книжных границах,[],[],OK
+chakraborti-2019,2.2,сигналы при точном n̄,[],[],OK
+chakraborti-2019,2.2,число строк,15,15,OK
+chakraborti-2019,2.2,LCL для n = 3,1.536,1.536,OK
+chakraborti-2019,2.2,UCL для n = 3,8.464,8.464,OK
+chakraborti-2019,2.2,LCL для n = 4,2,2,OK
+chakraborti-2019,2.2,UCL для n = 4,8,8,OK
+chakraborti-2019,2.2,LCL для n = 5,2.317,2.317,OK
+chakraborti-2019,2.2,UCL для n = 5,7.683,7.683,OK
+chakraborti-2019,2.2,сигналы (точные границы),[],[],OK
+chakraborti-2019,2.2,Z1,-1.117,-1.117,OK
+chakraborti-2019,2.2,Z2,0.792,0.792,OK
+chakraborti-2019,2.2,Z3,0.98,0.98,OK
+chakraborti-2019,2.2,Z4,-0.28,-0.28,OK
+chakraborti-2019,2.2,Z5,1.73,1.73,OK
+chakraborti-2019,2.2,Z6,-1.335,-1.335,OK
+chakraborti-2019,2.2,Z7,-0.401,-0.401,OK
+chakraborti-2019,2.2,Z8,-1.008,-1.008,OK
+chakraborti-2019,2.2,Z9,1.073,1.073,OK
+chakraborti-2019,2.2,Z10,1.165,1.165,OK
+chakraborti-2019,2.2,Z11,-0.756,-0.756,OK
+chakraborti-2019,2.2,Z12,-0.362,-0.362,OK
+chakraborti-2019,2.2,Z13,2.543,2.543,OK
+chakraborti-2019,2.2,Z14,0.58,0.58,OK
+chakraborti-2019,2.2,Z15,0.463,0.463,OK
+chakraborti-2019,2.2,LCL (стандарт.),-3,-3,OK
+chakraborti-2019,2.2,UCL (стандарт.),3,3,OK
+chakraborti-2019,2.2,сигналы (стандартизованные),[],[],OK

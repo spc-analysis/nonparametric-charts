@@ -1,0 +1,17 @@
+category,name,value,unit
+input,n,5,
+input,k,1,
+input,h,4,
+expected,непоглощающие состояния,"[0, 2]",
+expected,h (поглощающее состояние),4,
+expected,число непоглощающих состояний,2,
+expected,Q[0][0],0.8125,доля
+expected,Q[0][1],0.15625,доля
+expected,Q[1][0],0.5,доля
+expected,Q[1][1],0.3125,доля
+expected,P(сигнал за шаг | состояние 0),0.03125,доля
+expected,P(сигнал за шаг | состояние 2),0.1875,доля
+expected,ARL_IC,16.62,шагов
+expected,SDRL_IC,15.51,шагов
+expected,MRL_IC,12,шагов
+expected,перцентили 5/25/50/75/95,"[2, 6, 12, 23, 48]",шагов

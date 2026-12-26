@@ -1,0 +1,48 @@
+% Блок-схема: один проход по времени даёт ARL сразу для всей сетки порогов.
+\documentclass[border=10pt]{standalone}
+\input{preamble_common}
+\usepackage{amssymb}
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  node distance=4.5mm,
+  term/.style={draw=third,fill=third!10,rounded corners=9pt,
+               minimum width=3.8cm,minimum height=0.66cm,align=center,
+               font=\footnotesize\bfseries},
+  proc/.style={draw=accent,fill=accent!8,rounded corners=2pt,
+               text width=5.0cm,minimum height=0.8cm,align=center,
+               font=\footnotesize,inner sep=3pt},
+  dec/.style={diamond,draw=alert,fill=alert!10,
+              minimum width=3.2cm,minimum height=1.3cm,inner sep=0pt,
+              aspect=2.0},
+  ar/.style={-{Latex[length=2mm]},thick,draw=ink},
+  dl/.style={font=\scriptsize,align=center}
+]
+\node[term] (start) {Один проход};
+\node[proc,below=of start] (table)
+  {Таблица квантилей:\\ шаг $x_t$ по номеру случайного числа};
+\node[proc,below=of table] (noise)
+  {Одна матрица шума\\ $[m\times T]$ на все пороги};
+\node[proc,below=of noise] (sweep)
+  {Проход по времени $t=1,\dots,T$\\
+   сразу по всем $N$ порогам};
+\node[proc,below=of sweep] (hist)
+  {Порядок порогов $h_1<\dots<h_N$:\\
+   $S_t>h_i$ $\Rightarrow$ $\RL_j(h_i)=t$};
+\node[dec,below=of hist] (done) {};
+\node[dl] at (done) {Все серии\\ остановились?};
+\node[proc,below=of done] (cum)
+  {Накопленная сумма корзин\\
+   $=\RL_j(h_i)$ для каждого $h_i$};
+\node[term,below=of cum] (out) {$\ARL(h_1),\dots,\ARL(h_N)$};
+\draw[ar] (start) -- (table);
+\draw[ar] (table) -- (noise);
+\draw[ar] (noise) -- (sweep);
+\draw[ar] (sweep) -- (hist);
+\draw[ar] (hist) -- (done);
+\draw[ar] (done) -- node[dl,right,yshift=1pt]{да} (cum);
+\draw[ar] (cum) -- (out);
+\draw[ar] (done.east) -- node[dl,above]{нет} (4.6,0 |- done.east)
+                  -- (4.6,0 |- sweep.east) -- (sweep.east);
+\end{tikzpicture}
+\end{document}

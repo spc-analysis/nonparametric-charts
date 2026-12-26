@@ -1,0 +1,47 @@
+% Блок-схема: поиск параметра бисекцией по монотонности ARL.
+\documentclass[border=10pt]{standalone}
+\input{preamble_common}
+\usepackage{amssymb}
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  node distance=5mm,
+  term/.style={draw=third,fill=third!10,rounded corners=9pt,
+               minimum width=3.6cm,minimum height=0.70cm,align=center,
+               font=\footnotesize\bfseries},
+  proc/.style={draw=accent,fill=accent!8,rounded corners=2pt,
+               text width=5.6cm,minimum height=0.88cm,align=center,
+               font=\footnotesize,inner sep=3pt},
+  dec/.style={diamond,draw=alert,fill=alert!10,
+              minimum width=3.4cm,minimum height=1.5cm,inner sep=0pt,
+              aspect=1.7},
+  ar/.style={-{Latex[length=2mm]},thick,draw=ink},
+  dl/.style={font=\scriptsize,align=center}
+]
+\node[term] (start) {Задать $k$, $\ARL_0$, допуск $\varepsilon$};
+\node[proc,below=of start] (bracket)
+  {Границы: $h_{\text{lo}}=0$,\ $h_{\text{hi}}=1$};
+\node[proc,below=of bracket] (grow)
+  {Пока $\ARL(h_{\text{hi}})<\ARL_0$:\\
+   $h_{\text{hi}}\leftarrow 2\,h_{\text{hi}}$};
+\node[proc,below=of grow] (mid)
+  {$h_{\text{mid}}=\tfrac12(h_{\text{lo}}+h_{\text{hi}})$,\\
+   оценить $\ARL(h_{\text{mid}})$};
+\node[proc,below=of mid] (upd)
+  {$\ARL(h_{\text{mid}})<\ARL_0$?\\
+   $h_{\text{lo}}\leftarrow h_{\text{mid}}$, иначе
+   $h_{\text{hi}}\leftarrow h_{\text{mid}}$};
+\node[dec,below=of upd] (width) {};
+\node[dl] at (width) {$h_{\text{hi}}-h_{\text{lo}}<\varepsilon$?};
+\node[term,below=of width] (out)
+  {$h=\tfrac12(h_{\text{lo}}+h_{\text{hi}})$};
+\draw[ar] (start) -- (bracket);
+\draw[ar] (bracket) -- (grow);
+\draw[ar] (grow) -- (mid);
+\draw[ar] (mid) -- (upd);
+\draw[ar] (upd) -- (width);
+\draw[ar] (width) -- node[dl,right,yshift=1pt]{да} (out);
+\draw[ar] (width.east) -- node[dl,above]{нет} (4.4,0 |- width.east)
+                  -- (4.4,0 |- mid.east) -- (mid.east);
+\end{tikzpicture}
+\end{document}

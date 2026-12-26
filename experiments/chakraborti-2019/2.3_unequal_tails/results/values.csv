@@ -1,0 +1,7 @@
+book,example,check,book_value,got,result
+chakraborti-2019,2.3,α_L,0.0015,0.0015,OK
+chakraborti-2019,2.3,α_U,0.0005,0.0005,OK
+chakraborti-2019,2.3,FAR = α_L + α_U,0.002,0.002,OK
+chakraborti-2019,2.3,z_{0.0015} (нижняя граница),2.97,2.97,OK
+chakraborti-2019,2.3,z_{0.0005} (верхняя граница),3.29,3.29,OK
+chakraborti-2019,2.3,FAR (расчёт по нормальному распределению),0.002,0.002,OK

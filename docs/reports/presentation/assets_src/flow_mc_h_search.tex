@@ -1,0 +1,82 @@
+% Блок-схема: цикл симуляции методом Монте-Карло для подбора порога h
+% при заданном опорном значении k = delta/2 и цели ARL0.
+% Три вложенных цикла: прогон -> 10 000 прогонов -> подбор h.
+\documentclass[border=10pt]{standalone}
+\input{preamble_common}
+\usepackage{amssymb}
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  node distance=5mm,
+  term/.style={draw=third,fill=third!10,rounded corners=9pt,
+               minimum width=3.4cm,minimum height=0.78cm,align=center,
+               font=\footnotesize\bfseries},
+  proc/.style={draw=accent,fill=accent!8,rounded corners=2pt,
+               text width=5.8cm,minimum height=0.95cm,align=center,
+               font=\footnotesize,inner sep=3pt},
+  dec/.style={diamond,draw=alert,fill=alert!10,
+              minimum width=4.6cm,minimum height=1.9cm,inner sep=0pt,
+              aspect=2},
+  ar/.style={-{Latex[length=2mm]},thick,draw=ink},
+  ret/.style={-{Latex[length=2mm]},thick,draw=softgray},
+  dl/.style={font=\scriptsize,align=center}
+]
+% ----------------  центральная цепочка  ----------------
+\node[term] (start) {Начало};
+\node[proc,below=of start] (input)
+  {Ввод целевого сдвига $\delta$,\\ $k=\delta/2$ и цели $\ARL_0$};
+\node[proc,below=of input] (choose)
+  {Выбрать кандидата $h$\\(начать с малого $h$)};
+\node[proc,below=of choose] (init)
+  {Счётчик прогонов\\ $i=1$, список $\RL=\varnothing$};
+\node[proc,below=of init] (run)
+  {Начать новый прогон:\\ $C^{+}=0$, шаги $=0$};
+\node[proc,below=of run] (gen)
+  {Сгенерировать случайное\\ $x\sim N(0,1)$};
+\node[proc,below=of gen] (step)
+  {шаги $=$ шаги $+1$\\ $C^{+}=\max(0,\ C^{+}+x-k)$};
+\node[dec,below=of step] (d1) {};
+\node[dl] at (d1) {$C^{+}>h$?};
+\node[proc,below=of d1] (save)
+  {Сохранить число шагов\\ в список $\RL$; $i=i+1$};
+\node[dec,below=of save] (d2) {};
+\node[dl] at (d2) {$i>10\,000$?};
+\node[proc,below=of d2] (arl)
+  {Вычислить текущее\\ $\ARL_{\text{тест}}=\operatorname{mean}(\RL)$};
+\node[dec,below=of arl] (d3) {};
+\node[dl] at (d3) {$\ARL_{\text{тест}}\approx\ARL_0$?};
+\node[proc,below=of d3] (react)
+  {Проверить скорость реакции\\ $\ARL_1$ при $x\sim N(\delta,1)$};
+\node[proc,below=of react] (out)
+  {Вывод итоговых $k$ и $h$};
+\node[term,below=of out] (stop) {Конец};
+
+% ----------------  прямые переходы  ----------------
+\draw[ar] (start)  -- (input);
+\draw[ar] (input)  -- (choose);
+\draw[ar] (choose) -- (init);
+\draw[ar] (init)   -- (run);
+\draw[ar] (run)    -- (gen);
+\draw[ar] (gen)    -- (step);
+\draw[ar] (step)   -- (d1);
+\draw[ar] (d1)     -- node[dl,right,yshift=1pt]{Да} (save);
+\draw[ar] (save)   -- (d2);
+\draw[ar] (d2)     -- node[dl,right,yshift=1pt]{Да} (arl);
+\draw[ar] (arl)    -- (d3);
+\draw[ar] (d3)     -- node[dl,right,yshift=1pt]{Да} (react);
+\draw[ar] (react)  -- (out);
+\draw[ar] (out)    -- (stop);
+
+% ----------------  возвраты: три вложенных цикла  ----------------
+% внутренний:  C+ > h?  -- Нет -->  новый x
+\draw[ret] (d1.east) -- node[dl,above]{Нет} (4.10,0 |- d1.east)
+                 -- (4.10,0 |- gen.east) -- (gen.east);
+% средний:  i > 10000?  -- Нет -->  новый прогон
+\draw[ret] (d2.east) -- node[dl,above]{Нет} (5.60,0 |- d2.east)
+                 -- (5.60,0 |- run.east) -- (run.east);
+% внешний:  ARL ~ ARL0?  -- Нет (увеличить h) --> следующий кандидат h
+\draw[ret] (d3.east) -- (7.10,0 |- d3.east)
+                 -- node[dl,rotate=90,above,pos=0.75]{Нет: увеличить $h$}
+                    (7.10,0 |- choose.east) -- (choose.east);
+\end{tikzpicture}
+\end{document}

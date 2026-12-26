@@ -1,0 +1,23 @@
+\documentclass[border=8pt]{standalone}
+\input{preamble_common}
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\normalsize,
+  commentstyle=\itshape\color{softgray},
+  keywordstyle=\color{accent},
+  breaklines=true,columns=fullflexible,keepspaces=true,frame=none
+}
+\begin{document}
+\begin{lstlisting}[language=Python]
+# m series, guard max_t steps
+U = L = zeros(m); sig = false(m)
+for t in 1..max_t:
+    if all(sig): break
+    z = sample(Z, size=live)
+    U[live] = max(0, U + z - k)
+    L[live] = min(0, L + z + k)
+    sig[live] |= (U >= h) | (L <= -h)
+ARL = mean(run_length)
+SE  = sd(run_length) / sqrt(m)
+\end{lstlisting}
+\end{document}
